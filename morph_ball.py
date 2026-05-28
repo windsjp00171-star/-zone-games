@@ -87,8 +87,8 @@ def pinch_dist(lms) -> float:
 # ── 手部速度追蹤器 ────────────────────────────────────────────────────────────
 
 class HandVelocity:
-    """追蹤食指尖的歷史位置，計算當前速度（normalized/frame）。"""
-    def __init__(self, window=6):
+    """追蹤食指尖速度；拋出時取短視窗峰值，反應更敏銳。"""
+    def __init__(self, window=4):
         self.buf = collections.deque(maxlen=window)
 
     def update(self, x, y):
@@ -97,10 +97,10 @@ class HandVelocity:
     def velocity(self) -> tuple[float, float]:
         if len(self.buf) < 2:
             return 0.0, 0.0
-        dx = self.buf[-1][0] - self.buf[0][0]
-        dy = self.buf[-1][1] - self.buf[0][1]
-        n  = len(self.buf) - 1
-        return dx / n, dy / n
+        # 最近一幀到前一幀的瞬時速度（更敏感）
+        dx = self.buf[-1][0] - self.buf[-2][0]
+        dy = self.buf[-1][1] - self.buf[-2][1]
+        return dx, dy
 
 
 # ── 物理 + 軟體球 ─────────────────────────────────────────────────────────────
@@ -116,12 +116,12 @@ PUSH_FORCE   = 3.5      # 推力放大倍率
 
 class MorphBall:
 
-    FINGER_PULL_RANGE = 0.18
-    FINGER_PULL_FORCE = 0.65
-    GRAB_PINCH_DIST   = 0.07
-    GRAB_BALL_RANGE   = 0.18    # 捏合時食指必須在球的這個範圍內
+    INDENT_FORCE    = 1.8    # 手指戳進球時的凹陷力道
+    PULL_FORCE      = 1.4    # 手指從外側拉的鼓出力道
+    GRAB_PINCH_DIST = 0.07
+    GRAB_BALL_RANGE = 0.22
 
-    def __init__(self, x=0.5, y=0.35, radius=0.11):
+    def __init__(self, x=0.5, y=0.35, radius=0.13):
         self.cx     = x
         self.cy     = y
         self.radius = radius
@@ -201,11 +201,11 @@ class MorphBall:
         else:
             self.grab_offset = (0.0, 0.0)
 
-        # 放開：繼承手部速度
+        # 放開：繼承手部速度（取最大峰值速度，有拋出加速感）
         if was_grabbed and self.grabbed_by is None:
             for label, vel in hand_vels.items():
-                self.vx += vel[0] * 0.6
-                self.vy += vel[1] * 0.6
+                self.vx += vel[0] * 2.5
+                self.vy += vel[1] * 2.5
 
         # ── 手指推力（未抓取時） ──
         if not self.grabbed_by:
@@ -227,42 +227,57 @@ class MorphBall:
         if not self.grabbed_by:
             self._physics_step()
 
-        # ── 頂點形變 ──
+        # ── 頂點形變（角度投影法） ──
         speed_total = math.hypot(self.vx, self.vy)
         move_angle  = math.atan2(self.vy, self.vx) if speed_total > 1e-4 else 0
 
-        target_radii = [1.0] * N_VERTS
-        for i, angle in enumerate(self.angles):
-            vx = self.cx + math.cos(angle) * self.radius
-            vy = self.cy + math.sin(angle) * self.radius
+        target_radii = [0.0] * N_VERTS   # 形變量，最終加上基礎 1.0
 
-            # 手指吸引形變
-            pull = 0.0
-            for tx, ty in all_tips:
-                d = math.hypot(tx - vx, ty - vy)
-                if d < self.FINGER_PULL_RANGE:
-                    strength = (1 - d / self.FINGER_PULL_RANGE) ** 2
-                    pull = max(pull, strength * self.FINGER_PULL_FORCE)
-            target_radii[i] += pull
+        for tx, ty in all_tips:
+            dx = tx - self.cx
+            dy = ty - self.cy
+            d_center = math.hypot(dx, dy)
+            if d_center < 1e-6:
+                continue
+            tip_angle = math.atan2(dy, dx)
 
-            # 運動拉長（速度方向拉伸，垂直方向縮短）
-            if speed_total > 0.002:
-                align = math.cos(angle - move_angle)   # -1 ~ 1
-                stretch = speed_total * 4.0
-                target_radii[i] += align * stretch * 0.5
-                target_radii[i] -= (1 - abs(align)) * stretch * 0.2
+            for i, angle in enumerate(self.angles):
+                delta = angle - tip_angle
+                # 正面對齊（0→1）：只有朝向手指的那半球受影響
+                front = max(0.0, math.cos(delta))
+                # 垂直對齊（0→1）：90° 方向最大，用於體積補償
+                perp  = math.sin(delta) ** 2
 
-            # 撞牆壓扁：沿碰撞方向縮短
-            if self.bounce_squeeze > 0.01:
-                target_radii[i] -= abs(math.cos(angle - move_angle)) * self.bounce_squeeze * 0.4
+                if d_center < self.radius * 0.90:
+                    # 手指在球內：同側凹進去，垂直方向鼓出（正確體積補償）
+                    penetration = (1.0 - d_center / self.radius) ** 1.2
+                    target_radii[i] -= front * penetration * self.INDENT_FORCE
+                    target_radii[i] += perp  * penetration * 0.55
+                elif d_center < self.radius * 2.5:
+                    # 手指在球外附近：拉出鼓包
+                    proximity = max(0.0, 1.0 - (d_center - self.radius) / (self.radius * 1.5))
+                    target_radii[i] += front * proximity * proximity * self.PULL_FORCE
 
-        # 平滑插值
-        alpha = 0.3
+        # 運動拉長
+        if speed_total > 0.002:
+            for i, angle in enumerate(self.angles):
+                align = math.cos(angle - move_angle)
+                stretch = speed_total * 5.0
+                target_radii[i] += align * stretch * 0.55
+                target_radii[i] -= (1.0 - abs(align)) * stretch * 0.25
+
+        # 撞牆壓扁
+        if self.bounce_squeeze > 0.01:
+            for i, angle in enumerate(self.angles):
+                target_radii[i] -= abs(math.cos(angle - move_angle)) * self.bounce_squeeze * 0.45
+
+        # 加上基礎半徑 1.0，並平滑插值
+        alpha = 0.45
         for i in range(N_VERTS):
-            self.radii[i] += (target_radii[i] - self.radii[i]) * alpha
+            goal = max(1.0 + target_radii[i], 0.15)  # 不能完全塌陷
+            self.radii[i] += (goal - self.radii[i]) * alpha
 
-        # 撞牆壓扁衰減
-        self.bounce_squeeze *= 0.85
+        self.bounce_squeeze *= 0.82
 
     # ── 繪製 ──────────────────────────────────────────────────────────────────
 
