@@ -288,7 +288,10 @@ def main():
             frame = put_cjk(frame, status, (10, 8), font=FONT_SMALL, color=(255, 255, 255))
 
             cv2.imshow('Hand Touch', frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord('q') or key == 27:
+                break
+            if cv2.getWindowProperty('Hand Touch', cv2.WND_PROP_VISIBLE) < 1:
                 break
 
     cap.release()

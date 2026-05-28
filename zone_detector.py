@@ -151,7 +151,10 @@ def main():
                         (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
 
             cv2.imshow('Zone Detector', frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord('q') or key == 27:
+                break
+            if cv2.getWindowProperty('Zone Detector', cv2.WND_PROP_VISIBLE) < 1:
                 break
 
     if cap is not None:

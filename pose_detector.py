@@ -245,7 +245,10 @@ def main():
                 cv2.putText(frame, f"[DEMO]  FPS:{fps:.1f}  Q=quit",
                             (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
                 cv2.imshow('Pose Detector', frame)
-                if cv2.waitKey(33) & 0xFF == ord('q'):
+                key = cv2.waitKey(33) & 0xFF
+                if key == ord('q') or key == 27:
+                    break
+                if cv2.getWindowProperty('Pose Detector', cv2.WND_PROP_VISIBLE) < 1:
                     break
                 continue
 
@@ -288,7 +291,10 @@ def main():
                 (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2,
             )
             cv2.imshow('Pose Detector', frame)
-            if cv2.waitKey(1) & 0xFF == ord('q'):
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord('q') or key == 27:
+                break
+            if cv2.getWindowProperty('Pose Detector', cv2.WND_PROP_VISIBLE) < 1:
                 break
 
     if not demo_mode:
