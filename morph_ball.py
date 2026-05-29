@@ -416,30 +416,181 @@ class MorphObject:
                             cv2.addWeighted(highlight, 0.18, frame, 0.82, 0),
                             frame)
 
-# ── 參數面板繪製 ──────────────────────────────────────────────────────────────
+# ── UI 面板（滑鼠操作） ───────────────────────────────────────────────────────
 
-def draw_param_panel(frame, params, param_keys, selected_idx, mode):
-    h, w = frame.shape[:2]
-    panel_x = w - 280
-    panel_y = 50
+# 顯示在滑桿旁的短標籤（OpenCV 不支援中文，用英文）
+SLIDER_PARAMS = ['gravity', 'restitution', 'throw_mult', 'indent_force', 'clay_restore']
+SLIDER_LABELS = ['Gravity', 'Bounce', 'Throw', 'Indent', 'Clay Relax']
 
-    mode_label = "🔵 球體模式 (C=切換)" if mode == 'ball' else "🟠 黏土模式 (B=切換)"
-    cv2.putText(frame, mode_label, (panel_x, panel_y - 18),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0,255,255), 2)
+PANEL_H = 150   # 底部面板高度（在 display 座標系）
 
-    for i, key in enumerate(param_keys):
-        pd = params[key]
-        is_sel = (i == selected_idx)
-        txt = f"{'>' if is_sel else ' '} {pd['label']}: {pd['val']:.4f}"
-        col = (0, 255, 100) if is_sel else (180, 180, 180)
-        cv2.putText(frame, txt, (panel_x, panel_y + i*22),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1 if not is_sel else 2)
 
-    hint_y = panel_y + len(param_keys)*22 + 10
-    for line in ["[/]: 選參數", "+/-: 調整值", "R: 重設  S: 儲存"]:
-        cv2.putText(frame, line, (panel_x, hint_y),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, (120,120,120), 1)
-        hint_y += 18
+def rounded_rect(img, x1, y1, x2, y2, r, color, thick=-1):
+    """Filled (thick=-1) or outlined rounded rectangle."""
+    r = min(r, (x2 - x1) // 2, (y2 - y1) // 2)
+    if r < 1:
+        r = 1
+    if thick == -1:
+        cv2.rectangle(img, (x1 + r, y1), (x2 - r, y2), color, -1)
+        cv2.rectangle(img, (x1, y1 + r), (x2, y2 - r), color, -1)
+        cv2.circle(img, (x1 + r, y1 + r), r, color, -1)
+        cv2.circle(img, (x2 - r, y1 + r), r, color, -1)
+        cv2.circle(img, (x1 + r, y2 - r), r, color, -1)
+        cv2.circle(img, (x2 - r, y2 - r), r, color, -1)
+    else:
+        cv2.line(img, (x1 + r, y1), (x2 - r, y1), color, thick, cv2.LINE_AA)
+        cv2.line(img, (x1 + r, y2), (x2 - r, y2), color, thick, cv2.LINE_AA)
+        cv2.line(img, (x1, y1 + r), (x1, y2 - r), color, thick, cv2.LINE_AA)
+        cv2.line(img, (x2, y1 + r), (x2, y2 - r), color, thick, cv2.LINE_AA)
+        cv2.ellipse(img, (x1 + r, y1 + r), (r, r), 0, 180, 270, color, thick, cv2.LINE_AA)
+        cv2.ellipse(img, (x2 - r, y1 + r), (r, r), 0, 270, 360, color, thick, cv2.LINE_AA)
+        cv2.ellipse(img, (x1 + r, y2 - r), (r, r), 0,  90, 180, color, thick, cv2.LINE_AA)
+        cv2.ellipse(img, (x2 - r, y2 - r), (r, r), 0,   0,  90, color, thick, cv2.LINE_AA)
+
+
+class UIPanel:
+    """Mouse-controlled bottom control panel."""
+
+    def __init__(self):
+        self.drag_slider: int | None = None
+        self._slider_rects: list[tuple] = []
+        self._btn_rects:    list[tuple] = []
+
+    def _layout(self, dw, dh):
+        panel_y = dh - PANEL_H
+        div_x   = int(dw * 0.62)
+
+        label_w = 108
+        sx0     = label_w + 14
+        sw      = div_x - sx0 - 24
+        slider_rects = []
+        for i in range(len(SLIDER_PARAMS)):
+            sy = panel_y + 18 + i * 26
+            slider_rects.append((sx0, sy, sw, 16))
+
+        bax = div_x + 18
+        baw = dw - bax - 16
+        tw  = (baw - 8) // 2
+        th1, th2 = 42, 34
+        ty1 = panel_y + 14
+        ty2 = ty1 + th1 + 10
+
+        btn_rects = [
+            (bax,          ty1, tw, th1, 'BALL',  'ball'),
+            (bax + tw + 8, ty1, tw, th1, 'CLAY',  'clay'),
+            (bax,          ty2, tw, th2, 'RESET', 'reset'),
+            (bax + tw + 8, ty2, tw, th2, 'SAVE',  'save'),
+        ]
+
+        self._slider_rects = slider_rects
+        self._btn_rects    = btn_rects
+        return panel_y
+
+    def draw(self, display, params, mode):
+        dh, dw = display.shape[:2]
+        panel_y = self._layout(dw, dh)
+
+        # Panel background
+        ov = display.copy()
+        cv2.rectangle(ov, (0, panel_y), (dw, dh), (10, 12, 22), -1)
+        display[:] = cv2.addWeighted(ov, 0.90, display, 0.10, 0)
+
+        # Top accent border (double line for depth)
+        cv2.line(display, (0, panel_y),     (dw, panel_y),     (0, 100, 200), 3)
+        cv2.line(display, (0, panel_y + 1), (dw, panel_y + 1), (0, 180, 255), 1)
+
+        # Section divider
+        div_x = int(dw * 0.62)
+        cv2.line(display, (div_x, panel_y + 12), (div_x, dh - 12), (35, 40, 65), 1)
+
+        # ── Sliders ──────────────────────────────────────────────────────────
+        for i, (sx, sy, sw, sh) in enumerate(self._slider_rects):
+            key = SLIDER_PARAMS[i]
+            pd  = params[key]
+            ratio  = (pd['val'] - pd['min']) / max(pd['max'] - pd['min'], 1e-9)
+            fill_x = sx + int(ratio * sw)
+            mid_y  = sy + sh // 2
+
+            # Track (dark rounded pill)
+            rounded_rect(display, sx, mid_y - 4, sx + sw, mid_y + 4, 4, (30, 35, 55))
+            # Fill
+            if fill_x > sx:
+                rounded_rect(display, sx, mid_y - 4, fill_x, mid_y + 4, 4, (0, 120, 220))
+            # Thumb: outer glow + inner bright dot
+            cv2.circle(display, (fill_x, mid_y), 12, (0, 60, 140), -1)
+            cv2.circle(display, (fill_x, mid_y),  9, (0, 200, 255), -1)
+            cv2.circle(display, (fill_x, mid_y),  9, (180, 230, 255), 1, cv2.LINE_AA)
+
+            # Label (left of track)
+            cv2.putText(display, SLIDER_LABELS[i],
+                        (8, mid_y + 5),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.44, (140, 160, 200), 1, cv2.LINE_AA)
+            # Value (right of track)
+            cv2.putText(display, f"{pd['val']:.4f}",
+                        (sx + sw + 10, mid_y + 5),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.38, (100, 140, 190), 1, cv2.LINE_AA)
+
+        # ── Buttons ──────────────────────────────────────────────────────────
+        for (bx, by, bw, bh, lbl, act) in self._btn_rects:
+            is_mode = act in ('ball', 'clay')
+            active  = (act == mode) and is_mode
+            r       = 8
+
+            if active:
+                # Glow halo behind active button
+                ov2 = display.copy()
+                rounded_rect(ov2, bx - 4, by - 4, bx + bw + 4, by + bh + 4, r + 4, (0, 80, 180), -1)
+                display[:] = cv2.addWeighted(ov2, 0.35, display, 0.65, 0)
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (0, 140, 255), -1)
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (80, 210, 255), 1)
+                tc = (255, 255, 255)
+            elif is_mode:
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (20, 25, 40), -1)
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (50, 60, 95), 1)
+                tc = (100, 120, 170)
+            else:
+                # Utility buttons (RESET / SAVE)
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (22, 27, 45), -1)
+                rounded_rect(display, bx, by, bx + bw, by + bh, r, (60, 70, 110), 1)
+                tc = (170, 185, 215)
+
+            (tw_px, th_px), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.54, 1)
+            tx = bx + (bw - tw_px) // 2
+            ty = by + (bh + th_px) // 2
+            cv2.putText(display, lbl, (tx, ty),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.54, tc, 1, cv2.LINE_AA)
+
+    def on_mouse(self, event, x, y, flags, extra):
+        params, obj = extra
+
+        if event == cv2.EVENT_LBUTTONDOWN:
+            for (bx, by, bw, bh, lbl, act) in self._btn_rects:
+                if bx <= x <= bx + bw and by <= y <= by + bh:
+                    if   act == 'ball':  obj.set_mode('ball');  print('→ 球體模式')
+                    elif act == 'clay':  obj.set_mode('clay');  print('→ 黏土模式')
+                    elif act == 'reset': reset_params(params);  print('參數已重設')
+                    elif act == 'save':  save_params(params)
+                    return
+            for i, (sx, sy, sw, sh) in enumerate(self._slider_rects):
+                mid_y = sy + sh // 2
+                if sx - 14 <= x <= sx + sw + 14 and mid_y - 16 <= y <= mid_y + 16:
+                    self.drag_slider = i
+                    self._set_slider(i, x, params)
+                    return
+
+        elif event == cv2.EVENT_MOUSEMOVE:
+            if self.drag_slider is not None:
+                self._set_slider(self.drag_slider, x, params)
+
+        elif event == cv2.EVENT_LBUTTONUP:
+            self.drag_slider = None
+
+    def _set_slider(self, idx, mouse_x, params):
+        sx, sy, sw, sh = self._slider_rects[idx]
+        key = SLIDER_PARAMS[idx]
+        pd  = params[key]
+        ratio = max(0.0, min(1.0, (mouse_x - sx) / sw))
+        pd['val'] = round(pd['min'] + ratio * (pd['max'] - pd['min']), 6)
 
 # ── 相機 ──────────────────────────────────────────────────────────────────────
 
@@ -447,9 +598,16 @@ def open_camera():
     for idx in range(4):
         cap = cv2.VideoCapture(idx)
         if cap.isOpened():
+            # 優先要求 1080p，相機不支援會自動降級
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH,  1920)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+            cap.set(cv2.CAP_PROP_FPS, 30)
             ret, _ = cap.read()
             if ret:
-                print(f"相機 index={idx} 開啟成功"); return cap
+                w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+                h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                print(f"相機 index={idx} 開啟成功  解析度: {w}x{h}")
+                return cap
             cap.release()
     return None
 
@@ -459,9 +617,7 @@ def main():
     wide_mode = '--wide' in sys.argv
     ensure_model()
 
-    params     = load_params()
-    param_keys = list(params.keys())
-    sel_idx    = 0
+    params = load_params()
 
     vision  = mp_tasks.vision
     options = vision.HandLandmarkerOptions(
@@ -479,15 +635,17 @@ def main():
 
     obj       = MorphObject(x=0.5, y=0.38, radius=0.13)
     hand_vels = {'Left': HandVelocity(), 'Right': HandVelocity()}
+    ui        = UIPanel()
     prev_time = time.time()
     frame_ts  = 0
 
     HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
+    DISPLAY_W   = 1280
+    fullscreen  = False
 
-    print("B=球模式  C=黏土模式  SPACE=切換  [/]=選參數  +/-=調整  S=存  R=重設  F=全螢幕  Q=離開")
-
-    DISPLAY_W = 1280   # 目標顯示寬度（保持原始比例縮放）
-    fullscreen = False
+    cv2.namedWindow('Morph Ball', cv2.WINDOW_AUTOSIZE)
+    cv2.setMouseCallback('Morph Ball', ui.on_mouse, (params, obj))
+    print("滑鼠操作：底部滑桿拖拉調整參數，右側按鈕切換模式。  F=全螢幕  Q=離開")
 
     with vision.HandLandmarker.create_from_options(options) as detector:
         while True:
@@ -520,19 +678,29 @@ def main():
             obj.update(hands, cur_vels, params)
             obj.draw(frame)
 
-            draw_param_panel(frame, params, param_keys, sel_idx, obj.mode)
-
             now = time.time()
             fps = 1.0/max(now-prev_time, 1e-6); prev_time = now
-            mode_tag = "CLAY" if obj.mode=='clay' else "BALL"
-            cv2.putText(frame,
-                        f"[{mode_tag}] Hands:{len(hands)}  FPS:{fps:.1f}  Q=quit",
-                        (10,26), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255,255,255), 2)
 
-            # 等比例縮放到目標顯示寬度
+            # Scale with bicubic interpolation for sharper image
             fh, fw = frame.shape[:2]
             dh = int(fh * DISPLAY_W / fw)
-            display = cv2.resize(frame, (DISPLAY_W, dh), interpolation=cv2.INTER_LINEAR)
+            display = cv2.resize(frame, (DISPLAY_W, dh), interpolation=cv2.INTER_CUBIC)
+
+            # HUD badge drawn after scaling so text stays crisp
+            mode_text  = "CLAY" if obj.mode == 'clay' else "BALL"
+            mode_color = (60, 120, 220) if obj.mode == 'clay' else (0, 160, 255)
+            badge_txt  = f" {mode_text}  |  Hands: {len(hands)}  FPS: {fps:.0f} "
+            (btw, bth), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1)
+            badge_ov = display.copy()
+            rounded_rect(badge_ov, 8, 8, btw + 20, bth + 20, 8, (10, 12, 22))
+            display[:] = cv2.addWeighted(badge_ov, 0.82, display, 0.18, 0)
+            rounded_rect(display, 8, 8, btw + 20, bth + 20, 8, mode_color, 1)
+            cv2.putText(display, badge_txt, (14, bth + 14),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.52, (230, 235, 245), 1, cv2.LINE_AA)
+
+            # Draw UI panel in display space
+            ui.draw(display, params, obj.mode)
+
             cv2.imshow('Morph Ball', display)
             key = cv2.waitKey(1) & 0xFF
 
@@ -541,21 +709,8 @@ def main():
                 fullscreen = not fullscreen
                 prop = cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL
                 cv2.setWindowProperty('Morph Ball', cv2.WND_PROP_FULLSCREEN, prop)
-            elif key == ord('b'): obj.set_mode('ball'); print("→ 球體模式")
-            elif key == ord('c'): obj.set_mode('clay'); print("→ 黏土模式")
-            elif key == ord(' '): obj.set_mode('clay' if obj.mode=='ball' else 'ball')
-            elif key == ord('['): sel_idx = (sel_idx - 1) % len(param_keys)
-            elif key == ord(']'): sel_idx = (sel_idx + 1) % len(param_keys)
-            elif key == ord('r'): reset_params(params); print("參數已重設")
-            elif key == ord('s'): save_params(params)
-            elif key in (ord('+'), ord('=')):   # + 增加
-                pd = params[param_keys[sel_idx]]
-                pd["val"] = round(min(pd["val"] + pd["step"], pd["max"]), 6)
-                print(f"  {pd['label']} = {pd['val']}")
-            elif key == ord('-'):               # - 減少
-                pd = params[param_keys[sel_idx]]
-                pd["val"] = round(max(pd["val"] - pd["step"], pd["min"]), 6)
-                print(f"  {pd['label']} = {pd['val']}")
+            elif key == ord(' '):
+                obj.set_mode('clay' if obj.mode=='ball' else 'ball')
 
             if cv2.getWindowProperty('Morph Ball', cv2.WND_PROP_VISIBLE) < 1: break
 
