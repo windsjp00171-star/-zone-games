@@ -304,43 +304,117 @@ class MorphObject:
         h, w = frame.shape[:2]
         cx_px = int(self.cx * w)
         cy_px = int(self.cy * h)
+        scale = min(w, h)
 
         pts = []
         for i, angle in enumerate(self.angles):
-            r_px = int(max(self.radii[i], 0.15) * self.radius * min(w, h))
+            r_px = int(max(self.radii[i], 0.15) * self.radius * scale)
             pts.append([cx_px + int(math.cos(angle)*r_px),
                         cy_px + int(math.sin(angle)*r_px)])
         poly = np.array(pts, np.int32)
 
+        avg_r = int(max(sum(self.radii)/N_VERTS, 0.15) * self.radius * scale)
+        deform_amt = sum(abs(r-1.0) for r in self.radii) / N_VERTS
+
         if self.mode == 'clay':
-            # 黏土：暖橘棕色，形變量越大越深
-            deform = sum(abs(r-1.0) for r in self.radii) / N_VERTS
-            heat = min(deform * 3, 1.0)
-            b = int(30  + 20  * (1-heat))
-            g = int(100 + 40  * (1-heat))
-            r = int(180 + 50  * heat)
-            glow_col = (60, 160, 230)
+            self._draw_clay(frame, poly, cx_px, cy_px, avg_r, deform_amt)
         else:
-            speed = math.hypot(self.vx, self.vy)
-            heat  = min(speed / 0.025, 1.0)
-            b = int(200*(1-heat)); g = int(80+80*(1-heat)); r = int(40+180*heat)
-            glow_col = (min(b+70,255), min(g+50,255), min(r+60,255))
-
-        overlay = frame.copy()
-        cv2.fillPoly(overlay, [poly], (b, g, r))
-        frame[:] = cv2.addWeighted(overlay, 0.55, frame, 0.45, 0)
-        cv2.polylines(frame, [poly], True, glow_col, 3)
-
-        # 球模式：速度箭頭
-        if self.mode == 'ball':
-            speed = math.hypot(self.vx, self.vy)
-            if speed > 0.003:
-                ex = cx_px + int(self.vx/0.03*40)
-                ey = cy_px + int(self.vy/0.03*40)
-                cv2.arrowedLine(frame,(cx_px,cy_px),(ex,ey),(0,200,255),2,tipLength=0.4)
+            self._draw_ball(frame, poly, cx_px, cy_px, avg_r, deform_amt)
 
         if self.grabbed_by:
-            cv2.circle(frame, (cx_px, cy_px), 7, (0,255,255), -1)
+            cv2.circle(frame, (cx_px, cy_px), 6, (0,255,255), -1)
+
+    def _draw_ball(self, frame, poly, cx, cy, avg_r, deform_amt):
+        """液態金屬材質：暗底 + 漸層 + 鏡面高光"""
+        speed = math.hypot(self.vx, self.vy)
+        heat  = min(speed / 0.025, 1.0)
+
+        # 底色：深藍銀（靜止）→ 深紅橙（快速）
+        base_b = int(20  + 60  * (1-heat))
+        base_g = int(30  + 40  * (1-heat))
+        base_r = int(20  + 100 * heat)
+
+        # 1. 半透明填充
+        overlay = frame.copy()
+        cv2.fillPoly(overlay, [poly], (base_b, base_g, base_r))
+        frame[:] = cv2.addWeighted(overlay, 0.75, frame, 0.25, 0)
+
+        # 2. 形變裂縫光效：形變越大，邊緣越亮
+        crack_intensity = min(int(deform_amt * 800), 255)
+        if crack_intensity > 20:
+            crack_col = (min(base_b+crack_intensity, 255),
+                         min(base_g+crack_intensity//2, 255),
+                         min(base_r+crack_intensity, 255))
+            cv2.polylines(frame, [poly], True, crack_col, 2)
+
+        # 3. 外發光暈圈（多層）
+        glow_b = min(base_b + 120, 255)
+        glow_g = min(base_g + 80,  255)
+        glow_r = min(base_r + 160, 255)
+        for thickness, alpha_val in [(8, 0.08), (4, 0.15), (2, 0.4)]:
+            glow_frame = frame.copy()
+            cv2.polylines(glow_frame, [poly], True, (glow_b, glow_g, glow_r), thickness)
+            frame[:] = cv2.addWeighted(glow_frame, alpha_val, frame, 1-alpha_val, 0)
+
+        # 4. 鏡面高光（左上方白色橢圓，模擬光源）
+        hx = cx - avg_r // 3
+        hy = cy - avg_r // 3
+        hr = max(avg_r // 4, 8)
+        # 只在球範圍內繪高光
+        mask = np.zeros(frame.shape[:2], dtype=np.uint8)
+        cv2.fillPoly(mask, [poly], 255)
+        highlight = frame.copy()
+        cv2.ellipse(highlight, (hx, hy), (hr, hr//2), -30, 0, 360, (240,240,255), -1)
+        # 用 mask 限制高光在球內
+        frame[:] = np.where(mask[:,:,np.newaxis] > 0,
+                            cv2.addWeighted(highlight, 0.35, frame, 0.65, 0),
+                            frame)
+
+        # 5. 速度方向箭頭（快速時顯示）
+        if speed > 0.004:
+            ex = cx + int(self.vx/0.03*50)
+            ey = cy + int(self.vy/0.03*50)
+            cv2.arrowedLine(frame, (cx,cy), (ex,ey), (0,200,255), 2, tipLength=0.35)
+
+    def _draw_clay(self, frame, poly, cx, cy, avg_r, deform_amt):
+        """黏土材質：暖橘色 + 啞光質感 + 指印紋路"""
+        heat = min(deform_amt * 2.5, 1.0)
+
+        # 底色：橘棕（靜止）→ 深橘紅（大幅形變）
+        base_b = int(20  + 15  * (1-heat))
+        base_g = int(90  + 30  * (1-heat))
+        base_r = int(180 + 60  * heat)
+
+        # 1. 主體填充
+        overlay = frame.copy()
+        cv2.fillPoly(overlay, [poly], (base_b, base_g, base_r))
+        frame[:] = cv2.addWeighted(overlay, 0.80, frame, 0.20, 0)
+
+        # 2. 啞光邊緣（比底色稍淺，不發光）
+        edge_col = (min(base_b+40,255), min(base_g+30,255), min(base_r+20,255))
+        cv2.polylines(frame, [poly], True, edge_col, 2)
+
+        # 3. 指印凹陷：形變越大越有紋路感（輸出多個小暗點）
+        if deform_amt > 0.05:
+            for i in range(0, N_VERTS, N_VERTS//12):
+                if self.radii[i] < 0.85:   # 凹陷的頂點才畫
+                    angle = self.angles[i]
+                    rx = cx + int(math.cos(angle) * self.radii[i] * avg_r)
+                    ry = cy + int(math.sin(angle) * self.radii[i] * avg_r)
+                    depth = int((1.0-self.radii[i]) * 60)
+                    cv2.circle(frame, (rx, ry), 4,
+                               (max(base_b-depth,0), max(base_g-depth,0), max(base_r-depth//2,0)), -1)
+
+        # 4. 頂部柔光（模擬陶土光源）
+        hx, hy = cx - avg_r//4, cy - avg_r//3
+        mask = np.zeros(frame.shape[:2], dtype=np.uint8)
+        cv2.fillPoly(mask, [poly], 255)
+        highlight = frame.copy()
+        cv2.ellipse(highlight, (hx,hy), (avg_r//3, avg_r//5), -20, 0, 360,
+                    (80, 160, 220), -1)
+        frame[:] = np.where(mask[:,:,np.newaxis] > 0,
+                            cv2.addWeighted(highlight, 0.18, frame, 0.82, 0),
+                            frame)
 
 # ── 參數面板繪製 ──────────────────────────────────────────────────────────────
 
