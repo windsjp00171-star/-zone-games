@@ -412,8 +412,7 @@ def main():
 
     print("B=球模式  C=黏土模式  SPACE=切換  [/]=選參數  +/-=調整  S=存  R=重設  F=全螢幕  Q=離開")
 
-    cv2.namedWindow('Morph Ball', cv2.WINDOW_NORMAL)
-    cv2.resizeWindow('Morph Ball', 1280, 720)
+    DISPLAY_W = 1280   # 目標顯示寬度（保持原始比例縮放）
     fullscreen = False
 
     with vision.HandLandmarker.create_from_options(options) as detector:
@@ -456,7 +455,11 @@ def main():
                         f"[{mode_tag}] Hands:{len(hands)}  FPS:{fps:.1f}  Q=quit",
                         (10,26), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255,255,255), 2)
 
-            cv2.imshow('Morph Ball', frame)
+            # 等比例縮放到目標顯示寬度
+            fh, fw = frame.shape[:2]
+            dh = int(fh * DISPLAY_W / fw)
+            display = cv2.resize(frame, (DISPLAY_W, dh), interpolation=cv2.INTER_LINEAR)
+            cv2.imshow('Morph Ball', display)
             key = cv2.waitKey(1) & 0xFF
 
             if key in (ord('q'), 27): break
