@@ -482,10 +482,11 @@ class UIPanel:
             bbox = _FONT_BTN.getbbox(lbl)
             tw   = bbox[2] - bbox[0]
             th   = bbox[3] - bbox[1]
-            # 扣掉 bbox 自身的 offset，字才會真的居中
             tx   = bx + (bw - tw) // 2 - bbox[0]
             ty   = by + (bh - th) // 2 - bbox[1]
             display = put_cjk(display, lbl, (tx, ty), _FONT_BTN, tc)
+
+        return display   # put_cjk 每次回傳新 array，必須往外傳
 
     def on_mouse(self, event, x, y, flags, obj):
         if event == cv2.EVENT_LBUTTONDOWN:
