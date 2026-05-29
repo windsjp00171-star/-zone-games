@@ -162,7 +162,7 @@ def is_open(lms):
     ok = 0
     for ti,pi in zip(tips,pips):
         if math.hypot(lms[ti].x-wx,lms[ti].y-wy) > \
-           math.hypot(lms[pi].x-wx,lms[pi].y-wy)*1.08:
+           math.hypot(lms[pi].x-wx,lms[pi].y-wy)*0.88:
             ok += 1
     return ok >= 3
 
@@ -190,7 +190,8 @@ class VelTracker:
 
 # ── 魔法方塊物件 ──────────────────────────────────────────────────────────────
 
-THROW_THRESH = 0.020   # 觸發投射的速度門檻
+THROW_THRESH        = 0.013   # 觸發投射的速度門檻（降低更好拋）
+FLY_TIMEOUT_FRAMES  = 110     # 飛行幾幀後自動消失
 
 class SpellCube:
     CONJURE_FRAMES = 35
@@ -201,13 +202,28 @@ class SpellCube:
         self.x = self.y = 0.5
         self.vx = self.vy = 0.0
         self.ax = 0.25; self.ay = 0.0; self.az = 0.0
-        self.progress = 0.0
-        self.trail    = collections.deque(maxlen=28)
-        self.rune_a   = 0.0
-        self.pulse    = 0.0
+        self.progress   = 0.0
+        self.trail      = collections.deque(maxlen=28)
+        self.rune_a     = 0.0
+        self.pulse      = 0.0
+        self.fly_frames = 0
+        self.no_hand_f  = 0          # 連續未偵測幀數
+        self.face_colors = list(_FACE_BGR)
 
     def _idle(self):
-        self.state = 'idle'; self.progress = 0.0; self.trail.clear()
+        self.state = 'idle'; self.progress = 0.0
+        self.trail.clear(); self.fly_frames = 0; self.no_hand_f = 0
+
+    def _randomize_colors(self):
+        import colorsys
+        h = random.random()
+        self.face_colors = []
+        for _ in range(6):
+            hv = (h + random.uniform(-0.06, 0.06)) % 1.0
+            sv = random.uniform(0.65, 1.0)
+            vv = random.uniform(0.65, 1.0)
+            r,g,b = colorsys.hsv_to_rgb(hv, sv, vv)
+            self.face_colors.append((int(b*255), int(g*255), int(r*255)))
 
     def update(self, px, py, detected, open_palm, spd, vel_xy, ps: ParticleSystem):
         self.ay   += 0.055
@@ -220,6 +236,7 @@ class SpellCube:
                 self.state = 'conjuring'
                 self.progress = 0.0
                 self.x, self.y = px, py
+                self._randomize_colors()
 
         elif self.state == 'conjuring':
             self.progress = min(1.0, self.progress + 1/self.CONJURE_FRAMES)
@@ -252,23 +269,32 @@ class SpellCube:
             # 投射
             if spd > THROW_THRESH:
                 vx,vy = vel_xy
-                self.vx = vx*10; self.vy = vy*10
-                self.state='flying'
+                self.vx = vx*9; self.vy = vy*9
+                self.state='flying'; self.fly_frames=0
+                self.no_hand_f = 0
                 ps.burst(self.x,self.y, 22,(225,110,255),speed=0.022,life=38)
-            if not detected or not open_palm:
-                self.vx=0; self.vy=0.002; self.state='flying'
+            elif not detected:
+                # 手消失：等一小段再歸位（避免瞬間揮手偵測斷線就掉落）
+                self.no_hand_f += 1
+                if self.no_hand_f > 18:
+                    self._idle()
+            else:
+                self.no_hand_f = 0
 
         elif self.state == 'flying':
             self.trail.append((self.x,self.y))
-            self.vy += 0.0015
-            self.vx *= 0.994; self.vy *= 0.994
+            self.fly_frames += 1
+            self.vy += 0.0005          # 重力減弱，飛得更遠
+            self.vx *= 0.996; self.vy *= 0.996
             self.x += self.vx; self.y += self.vy
             # 飛行拖尾粒子
             if random.random()<0.65:
+                trail_col = random.choice([
+                    tuple(int(c*0.9) for c in self.face_colors[0]),
+                    (255,185,255),(90,20,200)])
                 ps.add(self.x,self.y, random.uniform(-0.004,0.004),
                        random.uniform(-0.004,0.004),
-                       random.randint(8,20),
-                       random.choice([(200,80,255),(255,185,255),(90,20,200)]), r=6)
+                       random.randint(8,20), trail_col, r=6)
             # 碰壁反彈 + 爆炸
             bounced=False
             if self.x<0.04:  self.x=0.04;  self.vx= abs(self.vx)*0.65; bounced=True
@@ -277,7 +303,10 @@ class SpellCube:
             elif self.y>0.96:self.y=0.96;  self.vy=-abs(self.vy)*0.65; bounced=True
             if bounced:
                 ps.burst(self.x,self.y,18,(255,155,255),speed=0.020,life=32)
-            if math.hypot(self.vx,self.vy)<0.0007: self._idle()
+            # 計時消失（不會無限彈）
+            if self.fly_frames > FLY_TIMEOUT_FRAMES:
+                ps.burst(self.x,self.y,30,self.face_colors[0],speed=0.025,life=50)
+                self._idle()
 
     # ── 繪製 ─────────────────────────────────────────────────────────────────
 
@@ -347,7 +376,7 @@ class SpellCube:
             if nz<0: continue
             pts=np.array([v2d[k] for k in fidx],np.int32)
             light=max(0.25,min(1.0,nz*0.65+0.45))
-            col=tuple(int(c*light*self.progress) for c in _FACE_BGR[fi])
+            col=tuple(int(c*light*self.progress) for c in self.face_colors[fi])
             cv2.fillPoly(face_layer,[pts],col)
         frame[:]=cv2.addWeighted(face_layer,0.55,frame,0.45,0)
 
