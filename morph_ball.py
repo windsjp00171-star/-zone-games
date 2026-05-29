@@ -21,6 +21,7 @@ import sys, os, math, time, json, collections, urllib.request
 import cv2
 import numpy as np
 import mediapipe as mp
+from PIL import Image, ImageDraw, ImageFont
 import mediapipe.tasks as mp_tasks
 
 # ── 模型 ──────────────────────────────────────────────────────────────────────
@@ -419,10 +420,46 @@ class MorphObject:
 # ── UI 面板（滑鼠操作） ───────────────────────────────────────────────────────
 
 # 顯示在滑桿旁的短標籤（OpenCV 不支援中文，用英文）
-SLIDER_PARAMS = ['gravity', 'restitution', 'throw_mult', 'indent_force', 'clay_restore']
-SLIDER_LABELS = ['Gravity', 'Bounce', 'Throw', 'Indent', 'Clay Relax']
+SLIDER_PARAMS  = ['gravity', 'restitution', 'throw_mult', 'indent_force', 'clay_restore']
+SLIDER_LABELS  = ['重力', '彈性', '拋出', '凹陷', '黏土回彈']
+BTN_LABELS = {
+    'ball':  '球體',
+    'clay':  '黏土',
+    'reset': '重設',
+    'save':  '儲存',
+}
 
 PANEL_H = 150   # 底部面板高度（在 display 座標系）
+
+# ── 中文字型 ──────────────────────────────────────────────────────────────────
+
+def _load_cjk_font(size):
+    candidates = [
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/System/Library/Fonts/PingFang.ttc",
+        "C:/Windows/Fonts/msjh.ttc",
+        "C:/Windows/Fonts/mingliu.ttc",
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+_FONT_BTN  = _load_cjk_font(18)
+_FONT_HUD  = _load_cjk_font(16)
+_FONT_LBL  = _load_cjk_font(14)
+
+
+def put_cjk(frame, text, pos, font, color=(255, 255, 255)):
+    """在 OpenCV frame 上用 PIL 繪製中文字，回傳修改後的 frame。"""
+    img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    draw = ImageDraw.Draw(img)
+    draw.text(pos, text, font=font, fill=(color[2], color[1], color[0]))
+    return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
 
 def rounded_rect(img, x1, y1, x2, y2, r, color, thick=-1):
@@ -521,11 +558,10 @@ class UIPanel:
             cv2.circle(display, (fill_x, mid_y),  9, (0, 200, 255), -1)
             cv2.circle(display, (fill_x, mid_y),  9, (180, 230, 255), 1, cv2.LINE_AA)
 
-            # Label (left of track)
-            cv2.putText(display, SLIDER_LABELS[i],
-                        (8, mid_y + 5),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.44, (140, 160, 200), 1, cv2.LINE_AA)
-            # Value (right of track)
+            # 標籤（中文，PIL）
+            display = put_cjk(display, SLIDER_LABELS[i],
+                               (8, mid_y - 8), _FONT_LBL, (140, 160, 200))
+            # 數值（ASCII，OpenCV 即可）
             cv2.putText(display, f"{pd['val']:.4f}",
                         (sx + sw + 10, mid_y + 5),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.38, (100, 140, 190), 1, cv2.LINE_AA)
@@ -554,11 +590,13 @@ class UIPanel:
                 rounded_rect(display, bx, by, bx + bw, by + bh, r, (60, 70, 110), 1)
                 tc = (170, 185, 215)
 
-            (tw_px, th_px), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.54, 1)
+            cjk_lbl = BTN_LABELS.get(act, lbl)
+            bbox = _FONT_BTN.getbbox(cjk_lbl)
+            tw_px = bbox[2] - bbox[0]
+            th_px = bbox[3] - bbox[1]
             tx = bx + (bw - tw_px) // 2
-            ty = by + (bh + th_px) // 2
-            cv2.putText(display, lbl, (tx, ty),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.54, tc, 1, cv2.LINE_AA)
+            ty = by + (bh - th_px) // 2
+            display = put_cjk(display, cjk_lbl, (tx, ty), _FONT_BTN, tc)
 
     def on_mouse(self, event, x, y, flags, extra):
         params, obj = extra
@@ -686,17 +724,18 @@ def main():
             dh = int(fh * DISPLAY_W / fw)
             display = cv2.resize(frame, (DISPLAY_W, dh), interpolation=cv2.INTER_CUBIC)
 
-            # HUD badge drawn after scaling so text stays crisp
-            mode_text  = "CLAY" if obj.mode == 'clay' else "BALL"
+            # HUD badge（中文，在 display 空間繪製保持清晰）
+            mode_text  = "黏土" if obj.mode == 'clay' else "球體"
             mode_color = (60, 120, 220) if obj.mode == 'clay' else (0, 160, 255)
-            badge_txt  = f" {mode_text}  |  Hands: {len(hands)}  FPS: {fps:.0f} "
-            (btw, bth), _ = cv2.getTextSize(badge_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1)
+            badge_txt  = f" {mode_text}  手：{len(hands)}  FPS：{fps:.0f} "
+            bbox = _FONT_HUD.getbbox(badge_txt)
+            btw  = bbox[2] - bbox[0]
+            bth  = bbox[3] - bbox[1]
             badge_ov = display.copy()
-            rounded_rect(badge_ov, 8, 8, btw + 20, bth + 20, 8, (10, 12, 22))
+            rounded_rect(badge_ov, 8, 8, btw + 24, bth + 20, 8, (10, 12, 22))
             display[:] = cv2.addWeighted(badge_ov, 0.82, display, 0.18, 0)
-            rounded_rect(display, 8, 8, btw + 20, bth + 20, 8, mode_color, 1)
-            cv2.putText(display, badge_txt, (14, bth + 14),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.52, (230, 235, 245), 1, cv2.LINE_AA)
+            rounded_rect(display, 8, 8, btw + 24, bth + 20, 8, mode_color, 1)
+            display = put_cjk(display, badge_txt, (12, 10), _FONT_HUD, (230, 235, 245))
 
             # Draw UI panel in display space
             ui.draw(display, params, obj.mode)
