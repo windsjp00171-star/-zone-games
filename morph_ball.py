@@ -44,15 +44,15 @@ def ensure_model():
 # ── 參數系統 ──────────────────────────────────────────────────────────────────
 
 # ── 物理常數（直接寫死，不需要 UI 調整）────────────────────────────────────────
-GRAVITY      = 0.0009
-RESTITUTION  = 0.52
-DRAG         = 0.988
-THROW_MULT   = 2.5
-PUSH_FORCE   = 3.5
-INDENT_FORCE = 1.8
-PULL_FORCE   = 1.4
-CLAY_RESTORE = 0.018
-CLAY_DRAG    = 0.70
+GRAVITY      = 0.0018   # 夠重才有拋物線弧度
+RESTITUTION  = 0.48     # 彈性
+DRAG         = 0.991    # 空氣阻力
+THROW_MULT   = 4.5      # 拋出倍率（手放開瞬間速度乘數）
+PUSH_FORCE   = 4.0      # 推力
+INDENT_FORCE = 2.8      # 凹陷力
+PULL_FORCE   = 1.6      # 拉伸力
+CLAY_RESTORE = 0.0002   # 極低 → 黏土基本保形，不會自動彈回
+CLAY_DRAG    = 0.60     # 黏土阻力
 
 # ── 手部常數 ──────────────────────────────────────────────────────────────────
 
@@ -170,7 +170,7 @@ class MorphObject:
                     for tid in FINGERTIP_IDS]
 
         # ── 抓取 ──
-        was_grabbed = self.grabbed_by is not None
+        prev_grabbed   = self.grabbed_by   # 記住是哪隻手抓的
         self.grabbed_by = None
         for label, lms in hands.items():
             if pinch_dist(lms) < GRAB_PINCH_DIST:
@@ -189,11 +189,11 @@ class MorphObject:
         else:
             self.grab_offset = (0.0, 0.0)
 
-        # 放開：拋出
-        if was_grabbed and self.grabbed_by is None and self.mode == 'ball':
-            for vel in hand_vels.values():
-                self.vx += vel[0] * THROW_MULT
-                self.vy += vel[1] * THROW_MULT
+        # 放開：只用放開那隻手的速度拋出，方向感才正確
+        if prev_grabbed and self.grabbed_by is None and self.mode == 'ball':
+            vel = hand_vels.get(prev_grabbed, (0.0, 0.0))
+            self.vx += vel[0] * THROW_MULT
+            self.vy += vel[1] * THROW_MULT
 
         # 手指推力（球模式）
         if not self.grabbed_by and self.mode == 'ball':
@@ -399,8 +399,8 @@ def _load_cjk_font(size):
                 continue
     return ImageFont.load_default()
 
-_FONT_BTN  = _load_cjk_font(18)
-_FONT_HUD  = _load_cjk_font(16)
+_FONT_BTN  = _load_cjk_font(26)
+_FONT_HUD  = _load_cjk_font(17)
 _FONT_LBL  = _load_cjk_font(14)
 
 
@@ -477,14 +477,15 @@ class UIPanel:
             else:
                 rounded_rect(display, bx, by, bx+bw, by+bh, r, (20, 25, 40), -1)
                 rounded_rect(display, bx, by, bx+bw, by+bh, r, (50, 60, 95), 1)
-                tc = (100, 120, 170)
+                tc = (180, 195, 230)   # 提高對比度
             lbl  = LABELS[act]
             bbox = _FONT_BTN.getbbox(lbl)
             tw   = bbox[2] - bbox[0]
             th   = bbox[3] - bbox[1]
-            display = put_cjk(display, lbl,
-                               (bx + (bw - tw) // 2, by + (bh - th) // 2),
-                               _FONT_BTN, tc)
+            # 扣掉 bbox 自身的 offset，字才會真的居中
+            tx   = bx + (bw - tw) // 2 - bbox[0]
+            ty   = by + (bh - th) // 2 - bbox[1]
+            display = put_cjk(display, lbl, (tx, ty), _FONT_BTN, tc)
 
     def on_mouse(self, event, x, y, flags, obj):
         if event == cv2.EVENT_LBUTTONDOWN:
