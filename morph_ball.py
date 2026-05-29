@@ -1,32 +1,23 @@
 """
-morph_ball.py — 手指形變球體（含物理力學）
+morph_ball.py — 雙模式互動球體
 
-物理力學：
-  - 重力：球持續向下加速
-  - 彈跳：碰到邊界反彈（保留 75% 動能）
-  - 拋出：捏合抓球後放開，球繼承手部速度
-  - 推力：手指高速靠近球，像撞球一樣推出去
-  - 空氣阻力：速度隨時間衰減
+模式：
+  B = 球體模式（重力 + 彈跳 + 拋出）
+  C = 黏土模式（無重力，形狀記憶，可揉捏）
+  SPACE = 切換模式
 
-軟體變形：
-  - 手指靠近 → 球面向外鼓起
-  - 高速移動中球體被拉長（運動形變）
-  - 撞牆時球面被壓扁後彈回
+參數調整（即時）：
+  [ / ]     ← 選擇上/下一個參數
+  ↑ / ↓     ← 增加/減少目前參數值
+  R         ← 重設所有參數為預設值
+  S         ← 儲存目前參數到 params.json
 
-操作：
-  - 靠近球 → 球面變形
-  - 拇指+食指捏合靠近球 → 抓起
-  - 捏合放開 → 拋出（繼承手速）
-  - --wide → 0.7x 縮放（鏡頭拉遠感）
+其他：
+  Q / ESC   ← 離開
+  --wide    ← 0.7x 縮放（鏡頭拉遠感）
 """
 
-import sys
-import os
-import math
-import time
-import collections
-import urllib.request
-
+import sys, os, math, time, json, collections, urllib.request
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -35,39 +26,78 @@ import mediapipe.tasks as mp_tasks
 # ── 模型 ──────────────────────────────────────────────────────────────────────
 
 MODEL_PATH = "hand_landmarker.task"
-MODEL_URL = (
+MODEL_URL  = (
     "https://storage.googleapis.com/mediapipe-models/"
     "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 )
 
-
 def ensure_model():
-    if os.path.exists(MODEL_PATH):
-        return
+    if os.path.exists(MODEL_PATH): return
     print("下載 Hand Landmarker 模型（約 9MB）...")
     try:
         urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
         print("下載完成")
     except Exception as e:
-        print(f"下載失敗：{e}")
-        sys.exit(1)
+        print(f"下載失敗：{e}"); sys.exit(1)
 
+# ── 參數系統 ──────────────────────────────────────────────────────────────────
+
+PARAMS_FILE = "params.json"
+
+DEFAULT_PARAMS = {
+    # 球模式物理
+    "gravity":      {"val": 0.0009, "step": 0.0001, "min": 0.0,  "max": 0.003,  "label": "重力"},
+    "restitution":  {"val": 0.52,   "step": 0.04,   "min": 0.0,  "max": 1.0,    "label": "彈性"},
+    "drag":         {"val": 0.988,  "step": 0.002,  "min": 0.90, "max": 1.0,    "label": "空氣阻力"},
+    "throw_mult":   {"val": 2.5,    "step": 0.2,    "min": 0.5,  "max": 8.0,    "label": "拋出倍率"},
+    "push_force":   {"val": 3.5,    "step": 0.3,    "min": 0.5,  "max": 10.0,   "label": "推力"},
+    # 形變
+    "indent_force": {"val": 1.8,    "step": 0.1,    "min": 0.3,  "max": 5.0,    "label": "凹陷力"},
+    "pull_force":   {"val": 1.4,    "step": 0.1,    "min": 0.3,  "max": 5.0,    "label": "拉伸力"},
+    # 黏土模式
+    "clay_restore": {"val": 0.018,  "step": 0.005,  "min": 0.001,"max": 0.15,   "label": "黏土回彈"},
+    "clay_drag":    {"val": 0.70,   "step": 0.05,   "min": 0.3,  "max": 0.95,   "label": "黏土阻力"},
+}
+
+def load_params():
+    p = {k: dict(v) for k, v in DEFAULT_PARAMS.items()}
+    if os.path.exists(PARAMS_FILE):
+        try:
+            saved = json.load(open(PARAMS_FILE))
+            for k in p:
+                if k in saved:
+                    p[k]["val"] = float(saved[k])
+            print(f"已載入 {PARAMS_FILE}")
+        except Exception:
+            pass
+    return p
+
+def save_params(params):
+    data = {k: params[k]["val"] for k in params}
+    json.dump(data, open(PARAMS_FILE, "w"), indent=2, ensure_ascii=False)
+    print(f"已儲存 {PARAMS_FILE}")
+
+def reset_params(params):
+    for k in params:
+        params[k]["val"] = DEFAULT_PARAMS[k]["val"]
+
+def p(params, key):
+    return params[key]["val"]
 
 # ── 手部常數 ──────────────────────────────────────────────────────────────────
 
-INDEX_TIP   = 8
-THUMB_TIP   = 4
+INDEX_TIP    = 8
+THUMB_TIP    = 4
 FINGERTIP_IDS = [4, 8, 12, 16, 20]
 
 HAND_CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 4),
-    (0, 5), (5, 6), (6, 7), (7, 8),
-    (0, 9), (9, 10), (10, 11), (11, 12),
-    (0, 13), (13, 14), (14, 15), (15, 16),
-    (0, 17), (17, 18), (18, 19), (19, 20),
-    (5, 9), (9, 13), (13, 17),
+    (0,1),(1,2),(2,3),(3,4),
+    (0,5),(5,6),(6,7),(7,8),
+    (0,9),(9,10),(10,11),(11,12),
+    (0,13),(13,14),(14,15),(15,16),
+    (0,17),(17,18),(18,19),(19,20),
+    (5,9),(9,13),(13,17),
 ]
-
 
 def draw_hand(frame, lms, color):
     h, w = frame.shape[:2]
@@ -78,115 +108,108 @@ def draw_hand(frame, lms, color):
         cv2.circle(frame, pt, 7 if i in FINGERTIP_IDS else 4, color, -1)
     cv2.circle(frame, pts[INDEX_TIP], 11, (0, 255, 255), 2)
 
-
-def pinch_dist(lms) -> float:
+def pinch_dist(lms):
     return math.hypot(lms[THUMB_TIP].x - lms[INDEX_TIP].x,
                       lms[THUMB_TIP].y - lms[INDEX_TIP].y)
 
-
-# ── 手部速度追蹤器 ────────────────────────────────────────────────────────────
-
 class HandVelocity:
-    """追蹤食指尖速度；拋出時取短視窗峰值，反應更敏銳。"""
-    def __init__(self, window=4):
-        self.buf = collections.deque(maxlen=window)
-
+    def __init__(self):
+        self.buf = collections.deque(maxlen=4)
     def update(self, x, y):
         self.buf.append((x, y))
+    def velocity(self):
+        if len(self.buf) < 2: return 0.0, 0.0
+        return (self.buf[-1][0]-self.buf[-2][0],
+                self.buf[-1][1]-self.buf[-2][1])
 
-    def velocity(self) -> tuple[float, float]:
-        if len(self.buf) < 2:
-            return 0.0, 0.0
-        # 最近一幀到前一幀的瞬時速度（更敏感）
-        dx = self.buf[-1][0] - self.buf[-2][0]
-        dy = self.buf[-1][1] - self.buf[-2][1]
-        return dx, dy
-
-
-# ── 物理 + 軟體球 ─────────────────────────────────────────────────────────────
+# ── 軟體物件 ──────────────────────────────────────────────────────────────────
 
 N_VERTS = 80
+GRAB_PINCH_DIST = 0.07
+GRAB_BALL_RANGE = 0.22
+PUSH_THRESH     = 0.008
 
-GRAVITY      = 0.0006   # normalized/frame²
-RESTITUTION  = 0.72     # 彈跳保留動能係數
-DRAG         = 0.992    # 空氣阻力（每 frame 速度乘以此值）
-PUSH_THRESH  = 0.008    # 手指速度超過此值才算推力
-PUSH_FORCE   = 3.5      # 推力放大倍率
+class MorphObject:
+    """
+    球/黏土雙模式的軟體物件。
+    mode='ball' : 重力 + 彈跳 + 拋出
+    mode='clay' : 無重力，形狀記憶，揉捏後保持形狀
+    """
 
+    def __init__(self, x=0.5, y=0.38, radius=0.13):
+        self.cx = x; self.cy = y; self.radius = radius
+        self.vx = 0.0; self.vy = 0.0
+        self.grabbed_by = None
+        self.grab_offset = (0.0, 0.0)
+        self.angles = [2*math.pi*i/N_VERTS for i in range(N_VERTS)]
+        self.radii  = [1.0] * N_VERTS
+        # 黏土記憶形狀（慢慢跟著當前形狀走）
+        self.clay_memory = [1.0] * N_VERTS
+        self.bounce_squeeze = 0.0
+        self.mode = 'ball'    # 'ball' or 'clay'
 
-class MorphBall:
+    def set_mode(self, mode):
+        if mode == self.mode: return
+        self.mode = mode
+        # 切到球模式：重置速度
+        if mode == 'ball':
+            self.vx = self.vy = 0.0
+        # 切到黏土：把記憶重設為當前形狀
+        if mode == 'clay':
+            self.clay_memory = list(self.radii)
+            self.vx = self.vy = 0.0
 
-    INDENT_FORCE    = 1.8    # 手指戳進球時的凹陷力道
-    PULL_FORCE      = 1.4    # 手指從外側拉的鼓出力道
-    GRAB_PINCH_DIST = 0.07
-    GRAB_BALL_RANGE = 0.22
+    def _physics_step(self, params):
+        g    = p(params, "gravity")
+        drag = p(params, "drag")
+        rest = p(params, "restitution")
 
-    def __init__(self, x=0.5, y=0.35, radius=0.13):
-        self.cx     = x
-        self.cy     = y
-        self.radius = radius
-        self.vx     = 0.0
-        self.vy     = 0.0
+        if self.mode == 'clay':
+            # 黏土：極高阻力，無重力
+            self.vx *= p(params, "clay_drag")
+            self.vy *= p(params, "clay_drag")
+        else:
+            self.vy += g
+            self.vx *= drag
+            self.vy *= drag
 
-        self.grabbed_by: str | None = None
-        self.grab_offset = (0.0, 0.0)     # 抓取時食指相對球心偏移
-
-        self.angles  = [2 * math.pi * i / N_VERTS for i in range(N_VERTS)]
-        self.radii   = [1.0] * N_VERTS    # 相對半徑
-        self.bounce_squeeze = 0.0          # 撞牆壓扁量
-
-    # ── 物理步驟 ──────────────────────────────────────────────────────────────
-
-    def _physics_step(self):
-        # 重力
-        self.vy += GRAVITY
-        # 空氣阻力
-        self.vx *= DRAG
-        self.vy *= DRAG
-        # 移動
         self.cx += self.vx
         self.cy += self.vy
 
         wall_hit = False
-        # 左右牆
         if self.cx - self.radius < 0:
             self.cx = self.radius
-            self.vx = abs(self.vx) * RESTITUTION
+            self.vx = abs(self.vx) * (rest if self.mode=='ball' else 0.1)
             wall_hit = True
         elif self.cx + self.radius > 1:
             self.cx = 1 - self.radius
-            self.vx = -abs(self.vx) * RESTITUTION
+            self.vx = -abs(self.vx) * (rest if self.mode=='ball' else 0.1)
             wall_hit = True
-        # 上下牆
         if self.cy - self.radius < 0:
             self.cy = self.radius
-            self.vy = abs(self.vy) * RESTITUTION
+            self.vy = abs(self.vy) * (rest if self.mode=='ball' else 0.1)
             wall_hit = True
         elif self.cy + self.radius > 1:
             self.cy = 1 - self.radius
-            self.vy = -abs(self.vy) * RESTITUTION
+            self.vy = -abs(self.vy) * (rest if self.mode=='ball' else 0.1)
             wall_hit = True
 
-        if wall_hit:
+        if wall_hit and self.mode == 'ball':
             speed = math.hypot(self.vx, self.vy)
             self.bounce_squeeze = min(speed * 8, 0.5)
 
-    # ── 主更新 ────────────────────────────────────────────────────────────────
+    def update(self, hands, hand_vels, params):
+        all_tips = [(lms[tid].x, lms[tid].y)
+                    for lms in hands.values()
+                    for tid in FINGERTIP_IDS]
 
-    def update(self, hands: dict, hand_vels: dict):
-        all_tips = []
-        for lms in hands.values():
-            for tip_id in FINGERTIP_IDS:
-                all_tips.append((lms[tip_id].x, lms[tip_id].y))
-
-        # ── 抓取判定 ──
+        # ── 抓取 ──
         was_grabbed = self.grabbed_by is not None
         self.grabbed_by = None
-
         for label, lms in hands.items():
-            if pinch_dist(lms) < self.GRAB_PINCH_DIST:
+            if pinch_dist(lms) < GRAB_PINCH_DIST:
                 ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-                if math.hypot(ix - self.cx, iy - self.cy) < self.GRAB_BALL_RANGE:
+                if math.hypot(ix-self.cx, iy-self.cy) < GRAB_BALL_RANGE:
                     self.grabbed_by = label
                     self.cx = ix - self.grab_offset[0]
                     self.cy = iy - self.grab_offset[1]
@@ -194,92 +217,88 @@ class MorphBall:
                     break
 
         if self.grabbed_by:
-            # 記錄抓取偏移（避免球心跳到食指位置）
             lms = hands[self.grabbed_by]
             ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-            self.grab_offset = (ix - self.cx, iy - self.cy)
+            self.grab_offset = (ix-self.cx, iy-self.cy)
         else:
             self.grab_offset = (0.0, 0.0)
 
-        # 放開：繼承手部速度（取最大峰值速度，有拋出加速感）
-        if was_grabbed and self.grabbed_by is None:
-            for label, vel in hand_vels.items():
-                self.vx += vel[0] * 2.5
-                self.vy += vel[1] * 2.5
+        # 放開：拋出
+        if was_grabbed and self.grabbed_by is None and self.mode == 'ball':
+            for vel in hand_vels.values():
+                self.vx += vel[0] * p(params, "throw_mult")
+                self.vy += vel[1] * p(params, "throw_mult")
 
-        # ── 手指推力（未抓取時） ──
-        if not self.grabbed_by:
+        # 手指推力（球模式）
+        if not self.grabbed_by and self.mode == 'ball':
             for label, vel in hand_vels.items():
-                if label not in hands:
-                    continue
+                if label not in hands: continue
                 lms = hands[label]
                 ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-                d = math.hypot(ix - self.cx, iy - self.cy)
+                d     = math.hypot(ix-self.cx, iy-self.cy)
                 speed = math.hypot(vel[0], vel[1])
-                if d < self.radius * 1.8 and speed > PUSH_THRESH:
-                    # 沿速度方向推
-                    nx = vel[0] / speed
-                    ny = vel[1] / speed
-                    self.vx += nx * speed * PUSH_FORCE
-                    self.vy += ny * speed * PUSH_FORCE
+                if d < self.radius*1.8 and speed > PUSH_THRESH:
+                    nx, ny = vel[0]/speed, vel[1]/speed
+                    self.vx += nx * speed * p(params, "push_force")
+                    self.vy += ny * speed * p(params, "push_force")
 
-        # ── 物理 ──
+        # 物理步驟
         if not self.grabbed_by:
-            self._physics_step()
+            self._physics_step(params)
 
-        # ── 頂點形變（角度投影法） ──
+        # ── 形變 ──
         speed_total = math.hypot(self.vx, self.vy)
         move_angle  = math.atan2(self.vy, self.vx) if speed_total > 1e-4 else 0
-
-        target_radii = [0.0] * N_VERTS   # 形變量，最終加上基礎 1.0
+        target_deform = [0.0] * N_VERTS
 
         for tx, ty in all_tips:
-            dx = tx - self.cx
-            dy = ty - self.cy
+            dx = tx-self.cx; dy = ty-self.cy
             d_center = math.hypot(dx, dy)
-            if d_center < 1e-6:
-                continue
+            if d_center < 1e-6: continue
             tip_angle = math.atan2(dy, dx)
-
             for i, angle in enumerate(self.angles):
                 delta = angle - tip_angle
-                # 正面對齊（0→1）：只有朝向手指的那半球受影響
                 front = max(0.0, math.cos(delta))
-                # 垂直對齊（0→1）：90° 方向最大，用於體積補償
                 perp  = math.sin(delta) ** 2
-
                 if d_center < self.radius * 0.90:
-                    # 手指在球內：同側凹進去，垂直方向鼓出（正確體積補償）
-                    penetration = (1.0 - d_center / self.radius) ** 1.2
-                    target_radii[i] -= front * penetration * self.INDENT_FORCE
-                    target_radii[i] += perp  * penetration * 0.55
+                    pen = (1.0 - d_center/self.radius) ** 1.2
+                    target_deform[i] -= front * pen * p(params, "indent_force")
+                    target_deform[i] += perp  * pen * 0.55
                 elif d_center < self.radius * 2.5:
-                    # 手指在球外附近：拉出鼓包
-                    proximity = max(0.0, 1.0 - (d_center - self.radius) / (self.radius * 1.5))
-                    target_radii[i] += front * proximity * proximity * self.PULL_FORCE
+                    prox = max(0.0, 1.0-(d_center-self.radius)/(self.radius*1.5))
+                    target_deform[i] += front * prox * prox * p(params, "pull_force")
 
-        # 運動拉長
-        if speed_total > 0.002:
-            for i, angle in enumerate(self.angles):
-                align = math.cos(angle - move_angle)
-                stretch = speed_total * 5.0
-                target_radii[i] += align * stretch * 0.55
-                target_radii[i] -= (1.0 - abs(align)) * stretch * 0.25
+        # 球模式：運動拉長 + 撞牆壓扁
+        if self.mode == 'ball':
+            if speed_total > 0.002:
+                for i, angle in enumerate(self.angles):
+                    align = math.cos(angle - move_angle)
+                    s = speed_total * 5.0
+                    target_deform[i] += align * s * 0.55
+                    target_deform[i] -= (1.0-abs(align)) * s * 0.25
+            if self.bounce_squeeze > 0.01:
+                for i, angle in enumerate(self.angles):
+                    target_deform[i] -= abs(math.cos(angle-move_angle)) * self.bounce_squeeze * 0.45
 
-        # 撞牆壓扁
-        if self.bounce_squeeze > 0.01:
-            for i, angle in enumerate(self.angles):
-                target_radii[i] -= abs(math.cos(angle - move_angle)) * self.bounce_squeeze * 0.45
-
-        # 加上基礎半徑 1.0，並平滑插值
-        alpha = 0.45
-        for i in range(N_VERTS):
-            goal = max(1.0 + target_radii[i], 0.15)  # 不能完全塌陷
-            self.radii[i] += (goal - self.radii[i]) * alpha
+        # 插值更新
+        if self.mode == 'clay':
+            restore_rate = p(params, "clay_restore")
+            alpha_deform = 0.40
+            for i in range(N_VERTS):
+                # 有手指時：立即反應
+                goal = max(self.clay_memory[i] + target_deform[i], 0.15)
+                self.radii[i] += (goal - self.radii[i]) * alpha_deform
+                # 記憶慢慢跟著當前形狀（壓扁後保持）
+                self.clay_memory[i] += (self.radii[i] - self.clay_memory[i]) * 0.04
+                # 記憶本身非常緩慢回到 1.0（黏土最終會鬆弛）
+                self.clay_memory[i] += (1.0 - self.clay_memory[i]) * restore_rate
+        else:
+            alpha = 0.45
+            for i in range(N_VERTS):
+                goal = max(1.0 + target_deform[i], 0.15)
+                self.radii[i] += (goal - self.radii[i]) * alpha
 
         self.bounce_squeeze *= 0.82
-
-    # ── 繪製 ──────────────────────────────────────────────────────────────────
 
     def draw(self, frame):
         h, w = frame.shape[:2]
@@ -288,35 +307,65 @@ class MorphBall:
 
         pts = []
         for i, angle in enumerate(self.angles):
-            r_px = int(max(self.radii[i], 0.2) * self.radius * min(w, h))
-            pts.append([cx_px + int(math.cos(angle) * r_px),
-                        cy_px + int(math.sin(angle) * r_px)])
+            r_px = int(max(self.radii[i], 0.15) * self.radius * min(w, h))
+            pts.append([cx_px + int(math.cos(angle)*r_px),
+                        cy_px + int(math.sin(angle)*r_px)])
         poly = np.array(pts, np.int32)
 
-        # 速度決定顏色（靜止=藍冷，快速=紅熱）
-        speed = math.hypot(self.vx, self.vy)
-        heat  = min(speed / 0.025, 1.0)
-        b = int(200 * (1 - heat))
-        g = int(80 + 80 * (1 - heat))
-        r = int(40 + 180 * heat)
+        if self.mode == 'clay':
+            # 黏土：暖橘棕色，形變量越大越深
+            deform = sum(abs(r-1.0) for r in self.radii) / N_VERTS
+            heat = min(deform * 3, 1.0)
+            b = int(30  + 20  * (1-heat))
+            g = int(100 + 40  * (1-heat))
+            r = int(180 + 50  * heat)
+            glow_col = (60, 160, 230)
+        else:
+            speed = math.hypot(self.vx, self.vy)
+            heat  = min(speed / 0.025, 1.0)
+            b = int(200*(1-heat)); g = int(80+80*(1-heat)); r = int(40+180*heat)
+            glow_col = (min(b+70,255), min(g+50,255), min(r+60,255))
 
         overlay = frame.copy()
         cv2.fillPoly(overlay, [poly], (b, g, r))
         frame[:] = cv2.addWeighted(overlay, 0.55, frame, 0.45, 0)
+        cv2.polylines(frame, [poly], True, glow_col, 3)
 
-        # 輪廓發光
-        glow = (min(b+70,255), min(g+50,255), min(r+60,255))
-        cv2.polylines(frame, [poly], True, glow, 3)
-
-        # 速度向量（除錯用）
-        if speed > 0.003:
-            ex = cx_px + int(self.vx / 0.03 * 40)
-            ey = cy_px + int(self.vy / 0.03 * 40)
-            cv2.arrowedLine(frame, (cx_px, cy_px), (ex, ey), (0, 200, 255), 2, tipLength=0.4)
+        # 球模式：速度箭頭
+        if self.mode == 'ball':
+            speed = math.hypot(self.vx, self.vy)
+            if speed > 0.003:
+                ex = cx_px + int(self.vx/0.03*40)
+                ey = cy_px + int(self.vy/0.03*40)
+                cv2.arrowedLine(frame,(cx_px,cy_px),(ex,ey),(0,200,255),2,tipLength=0.4)
 
         if self.grabbed_by:
-            cv2.circle(frame, (cx_px, cy_px), 7, (0, 255, 255), -1)
+            cv2.circle(frame, (cx_px, cy_px), 7, (0,255,255), -1)
 
+# ── 參數面板繪製 ──────────────────────────────────────────────────────────────
+
+def draw_param_panel(frame, params, param_keys, selected_idx, mode):
+    h, w = frame.shape[:2]
+    panel_x = w - 280
+    panel_y = 50
+
+    mode_label = "🔵 球體模式 (C=切換)" if mode == 'ball' else "🟠 黏土模式 (B=切換)"
+    cv2.putText(frame, mode_label, (panel_x, panel_y - 18),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0,255,255), 2)
+
+    for i, key in enumerate(param_keys):
+        pd = params[key]
+        is_sel = (i == selected_idx)
+        txt = f"{'>' if is_sel else ' '} {pd['label']}: {pd['val']:.4f}"
+        col = (0, 255, 100) if is_sel else (180, 180, 180)
+        cv2.putText(frame, txt, (panel_x, panel_y + i*22),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1 if not is_sel else 2)
+
+    hint_y = panel_y + len(param_keys)*22 + 10
+    for line in ["[/]: 選參數", "+/-: 調整值", "R: 重設  S: 儲存"]:
+        cv2.putText(frame, line, (panel_x, hint_y),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, (120,120,120), 1)
+        hint_y += 18
 
 # ── 相機 ──────────────────────────────────────────────────────────────────────
 
@@ -326,17 +375,19 @@ def open_camera():
         if cap.isOpened():
             ret, _ = cap.read()
             if ret:
-                print(f"相機 index={idx} 開啟成功")
-                return cap
+                print(f"相機 index={idx} 開啟成功"); return cap
             cap.release()
     return None
-
 
 # ── 主程式 ────────────────────────────────────────────────────────────────────
 
 def main():
     wide_mode = '--wide' in sys.argv
     ensure_model()
+
+    params     = load_params()
+    param_keys = list(params.keys())
+    sel_idx    = 0
 
     vision  = mp_tasks.vision
     options = vision.HandLandmarkerOptions(
@@ -350,79 +401,81 @@ def main():
 
     cap = open_camera()
     if cap is None:
-        print("找不到相機。")
-        sys.exit(1)
+        print("找不到相機。"); sys.exit(1)
 
-    ball      = MorphBall(x=0.5, y=0.35, radius=0.11)
+    obj       = MorphObject(x=0.5, y=0.38, radius=0.13)
     hand_vels = {'Left': HandVelocity(), 'Right': HandVelocity()}
     prev_time = time.time()
     frame_ts  = 0
 
-    HAND_COLORS = {'Left': (80, 210, 80), 'Right': (80, 140, 255)}
+    HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
 
-    print("操作：")
-    print("  手指靠近    → 球面形變")
-    print("  捏合+靠近球 → 抓起並拖曳")
-    print("  捏合放開    → 拋出（繼承手速）")
-    print("  手指快速靠近 → 推力撞球")
-    print("  --wide 參數 → 畫面縮小（鏡頭拉遠感）")
-    print("  Q 離開")
+    print("B=球模式  C=黏土模式  SPACE=切換  [/]=選參數  ↑↓=調整  S=存  R=重設  Q=離開")
 
     with vision.HandLandmarker.create_from_options(options) as detector:
         while True:
             ret, frame = cap.read()
-            if not ret:
-                break
+            if not ret: break
             frame = cv2.flip(frame, 1)
 
             if wide_mode:
                 fh, fw = frame.shape[:2]
-                small  = cv2.resize(frame, (int(fw * 0.7), int(fh * 0.7)))
+                small  = cv2.resize(frame, (int(fw*0.7), int(fh*0.7)))
                 canvas = np.zeros_like(frame)
-                ox = (fw - small.shape[1]) // 2
-                oy = (fh - small.shape[0]) // 2
+                ox = (fw-small.shape[1])//2; oy = (fh-small.shape[0])//2
                 canvas[oy:oy+small.shape[0], ox:ox+small.shape[1]] = small
-                frame  = canvas
+                frame = canvas
 
             rgb      = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             frame_ts += 33
             result   = detector.detect_for_video(mp_image, frame_ts)
 
-            hands: dict = {}
-            for hand_lms, handedness_list in zip(result.hand_landmarks, result.handedness):
-                label = handedness_list[0].category_name if handedness_list else "Right"
+            hands = {}
+            for hand_lms, hl in zip(result.hand_landmarks, result.handedness):
+                label = hl[0].category_name if hl else "Right"
                 hands[label] = hand_lms
-                draw_hand(frame, hand_lms, HAND_COLORS.get(label, (200, 200, 200)))
-                # 更新手速
+                draw_hand(frame, hand_lms, HAND_COLORS.get(label,(200,200,200)))
                 if label in hand_vels:
                     hand_vels[label].update(hand_lms[INDEX_TIP].x, hand_lms[INDEX_TIP].y)
 
-            # 當前幀速度
-            cur_vels = {label: hv.velocity() for label, hv in hand_vels.items()}
+            cur_vels = {lbl: hv.velocity() for lbl,hv in hand_vels.items()}
+            obj.update(hands, cur_vels, params)
+            obj.draw(frame)
 
-            ball.update(hands, cur_vels)
-            ball.draw(frame)
+            draw_param_panel(frame, params, param_keys, sel_idx, obj.mode)
 
             now = time.time()
-            fps = 1.0 / max(now - prev_time, 1e-6)
-            prev_time = now
-            tag = "[WIDE] " if wide_mode else ""
-            spd = math.hypot(ball.vx, ball.vy)
+            fps = 1.0/max(now-prev_time, 1e-6); prev_time = now
+            mode_tag = "CLAY" if obj.mode=='clay' else "BALL"
             cv2.putText(frame,
-                        f"Morph Ball {tag} Hands:{len(hands)}  Speed:{spd:.3f}  FPS:{fps:.1f}  Q=quit",
-                        (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                        f"[{mode_tag}] Hands:{len(hands)}  FPS:{fps:.1f}  Q=quit",
+                        (10,26), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255,255,255), 2)
 
             cv2.imshow('Morph Ball', frame)
             key = cv2.waitKey(1) & 0xFF
-            if key == ord('q') or key == 27:  # Q 或 ESC
-                break
-            if cv2.getWindowProperty('Morph Ball', cv2.WND_PROP_VISIBLE) < 1:
-                break  # 使用者按右上角 X 關閉
+
+            if key in (ord('q'), 27): break
+            elif key == ord('b'): obj.set_mode('ball'); print("→ 球體模式")
+            elif key == ord('c'): obj.set_mode('clay'); print("→ 黏土模式")
+            elif key == ord(' '): obj.set_mode('clay' if obj.mode=='ball' else 'ball')
+            elif key == ord('['): sel_idx = (sel_idx - 1) % len(param_keys)
+            elif key == ord(']'): sel_idx = (sel_idx + 1) % len(param_keys)
+            elif key == ord('r'): reset_params(params); print("參數已重設")
+            elif key == ord('s'): save_params(params)
+            elif key in (ord('+'), ord('=')):   # + 增加
+                pd = params[param_keys[sel_idx]]
+                pd["val"] = round(min(pd["val"] + pd["step"], pd["max"]), 6)
+                print(f"  {pd['label']} = {pd['val']}")
+            elif key == ord('-'):               # - 減少
+                pd = params[param_keys[sel_idx]]
+                pd["val"] = round(max(pd["val"] - pd["step"], pd["min"]), 6)
+                print(f"  {pd['label']} = {pd['val']}")
+
+            if cv2.getWindowProperty('Morph Ball', cv2.WND_PROP_VISIBLE) < 1: break
 
     cap.release()
     cv2.destroyAllWindows()
-
 
 if __name__ == '__main__':
     main()
