@@ -43,47 +43,16 @@ def ensure_model():
 
 # ── 參數系統 ──────────────────────────────────────────────────────────────────
 
-PARAMS_FILE = "params.json"
-
-DEFAULT_PARAMS = {
-    # 球模式物理
-    "gravity":      {"val": 0.0009, "step": 0.0001, "min": 0.0,  "max": 0.003,  "label": "重力"},
-    "restitution":  {"val": 0.52,   "step": 0.04,   "min": 0.0,  "max": 1.0,    "label": "彈性"},
-    "drag":         {"val": 0.988,  "step": 0.002,  "min": 0.90, "max": 1.0,    "label": "空氣阻力"},
-    "throw_mult":   {"val": 2.5,    "step": 0.2,    "min": 0.5,  "max": 8.0,    "label": "拋出倍率"},
-    "push_force":   {"val": 3.5,    "step": 0.3,    "min": 0.5,  "max": 10.0,   "label": "推力"},
-    # 形變
-    "indent_force": {"val": 1.8,    "step": 0.1,    "min": 0.3,  "max": 5.0,    "label": "凹陷力"},
-    "pull_force":   {"val": 1.4,    "step": 0.1,    "min": 0.3,  "max": 5.0,    "label": "拉伸力"},
-    # 黏土模式
-    "clay_restore": {"val": 0.018,  "step": 0.005,  "min": 0.001,"max": 0.15,   "label": "黏土回彈"},
-    "clay_drag":    {"val": 0.70,   "step": 0.05,   "min": 0.3,  "max": 0.95,   "label": "黏土阻力"},
-}
-
-def load_params():
-    p = {k: dict(v) for k, v in DEFAULT_PARAMS.items()}
-    if os.path.exists(PARAMS_FILE):
-        try:
-            saved = json.load(open(PARAMS_FILE))
-            for k in p:
-                if k in saved:
-                    p[k]["val"] = float(saved[k])
-            print(f"已載入 {PARAMS_FILE}")
-        except Exception:
-            pass
-    return p
-
-def save_params(params):
-    data = {k: params[k]["val"] for k in params}
-    json.dump(data, open(PARAMS_FILE, "w"), indent=2, ensure_ascii=False)
-    print(f"已儲存 {PARAMS_FILE}")
-
-def reset_params(params):
-    for k in params:
-        params[k]["val"] = DEFAULT_PARAMS[k]["val"]
-
-def p(params, key):
-    return params[key]["val"]
+# ── 物理常數（直接寫死，不需要 UI 調整）────────────────────────────────────────
+GRAVITY      = 0.0009
+RESTITUTION  = 0.52
+DRAG         = 0.988
+THROW_MULT   = 2.5
+PUSH_FORCE   = 3.5
+INDENT_FORCE = 1.8
+PULL_FORCE   = 1.4
+CLAY_RESTORE = 0.018
+CLAY_DRAG    = 0.70
 
 # ── 手部常數 ──────────────────────────────────────────────────────────────────
 
@@ -160,46 +129,42 @@ class MorphObject:
             self.clay_memory = list(self.radii)
             self.vx = self.vy = 0.0
 
-    def _physics_step(self, params):
-        g    = p(params, "gravity")
-        drag = p(params, "drag")
-        rest = p(params, "restitution")
-
+    def _physics_step(self):
         if self.mode == 'clay':
-            # 黏土：極高阻力，無重力
-            self.vx *= p(params, "clay_drag")
-            self.vy *= p(params, "clay_drag")
+            self.vx *= CLAY_DRAG
+            self.vy *= CLAY_DRAG
         else:
-            self.vy += g
-            self.vx *= drag
-            self.vy *= drag
+            self.vy += GRAVITY
+            self.vx *= DRAG
+            self.vy *= DRAG
 
         self.cx += self.vx
         self.cy += self.vy
 
         wall_hit = False
+        rest = RESTITUTION if self.mode == 'ball' else 0.1
         if self.cx - self.radius < 0:
             self.cx = self.radius
-            self.vx = abs(self.vx) * (rest if self.mode=='ball' else 0.1)
+            self.vx = abs(self.vx) * rest
             wall_hit = True
         elif self.cx + self.radius > 1:
             self.cx = 1 - self.radius
-            self.vx = -abs(self.vx) * (rest if self.mode=='ball' else 0.1)
+            self.vx = -abs(self.vx) * rest
             wall_hit = True
         if self.cy - self.radius < 0:
             self.cy = self.radius
-            self.vy = abs(self.vy) * (rest if self.mode=='ball' else 0.1)
+            self.vy = abs(self.vy) * rest
             wall_hit = True
         elif self.cy + self.radius > 1:
             self.cy = 1 - self.radius
-            self.vy = -abs(self.vy) * (rest if self.mode=='ball' else 0.1)
+            self.vy = -abs(self.vy) * rest
             wall_hit = True
 
         if wall_hit and self.mode == 'ball':
             speed = math.hypot(self.vx, self.vy)
             self.bounce_squeeze = min(speed * 8, 0.5)
 
-    def update(self, hands, hand_vels, params):
+    def update(self, hands, hand_vels):
         all_tips = [(lms[tid].x, lms[tid].y)
                     for lms in hands.values()
                     for tid in FINGERTIP_IDS]
@@ -227,8 +192,8 @@ class MorphObject:
         # 放開：拋出
         if was_grabbed and self.grabbed_by is None and self.mode == 'ball':
             for vel in hand_vels.values():
-                self.vx += vel[0] * p(params, "throw_mult")
-                self.vy += vel[1] * p(params, "throw_mult")
+                self.vx += vel[0] * THROW_MULT
+                self.vy += vel[1] * THROW_MULT
 
         # 手指推力（球模式）
         if not self.grabbed_by and self.mode == 'ball':
@@ -240,12 +205,12 @@ class MorphObject:
                 speed = math.hypot(vel[0], vel[1])
                 if d < self.radius*1.8 and speed > PUSH_THRESH:
                     nx, ny = vel[0]/speed, vel[1]/speed
-                    self.vx += nx * speed * p(params, "push_force")
-                    self.vy += ny * speed * p(params, "push_force")
+                    self.vx += nx * speed * PUSH_FORCE
+                    self.vy += ny * speed * PUSH_FORCE
 
         # 物理步驟
         if not self.grabbed_by:
-            self._physics_step(params)
+            self._physics_step()
 
         # ── 形變 ──
         speed_total = math.hypot(self.vx, self.vy)
@@ -263,11 +228,11 @@ class MorphObject:
                 perp  = math.sin(delta) ** 2
                 if d_center < self.radius * 0.90:
                     pen = (1.0 - d_center/self.radius) ** 1.2
-                    target_deform[i] -= front * pen * p(params, "indent_force")
+                    target_deform[i] -= front * pen * INDENT_FORCE
                     target_deform[i] += perp  * pen * 0.55
                 elif d_center < self.radius * 2.5:
                     prox = max(0.0, 1.0-(d_center-self.radius)/(self.radius*1.5))
-                    target_deform[i] += front * prox * prox * p(params, "pull_force")
+                    target_deform[i] += front * prox * prox * PULL_FORCE
 
         # 球模式：運動拉長 + 撞牆壓扁
         if self.mode == 'ball':
@@ -283,16 +248,11 @@ class MorphObject:
 
         # 插值更新
         if self.mode == 'clay':
-            restore_rate = p(params, "clay_restore")
-            alpha_deform = 0.40
             for i in range(N_VERTS):
-                # 有手指時：立即反應
                 goal = max(self.clay_memory[i] + target_deform[i], 0.15)
-                self.radii[i] += (goal - self.radii[i]) * alpha_deform
-                # 記憶慢慢跟著當前形狀（壓扁後保持）
+                self.radii[i] += (goal - self.radii[i]) * 0.40
                 self.clay_memory[i] += (self.radii[i] - self.clay_memory[i]) * 0.04
-                # 記憶本身非常緩慢回到 1.0（黏土最終會鬆弛）
-                self.clay_memory[i] += (1.0 - self.clay_memory[i]) * restore_rate
+                self.clay_memory[i] += (1.0 - self.clay_memory[i]) * CLAY_RESTORE
         else:
             alpha = 0.45
             for i in range(N_VERTS):
@@ -417,19 +377,9 @@ class MorphObject:
                             cv2.addWeighted(highlight, 0.18, frame, 0.82, 0),
                             frame)
 
-# ── UI 面板（滑鼠操作） ───────────────────────────────────────────────────────
+# ── UI 面板 ────────────────────────────────────────────────────────────────────
 
-# 顯示在滑桿旁的短標籤（OpenCV 不支援中文，用英文）
-SLIDER_PARAMS  = ['gravity', 'restitution', 'throw_mult', 'indent_force', 'clay_restore']
-SLIDER_LABELS  = ['重力', '彈性', '拋出', '凹陷', '黏土回彈']
-BTN_LABELS = {
-    'ball':  '球體',
-    'clay':  '黏土',
-    'reset': '重設',
-    'save':  '儲存',
-}
-
-PANEL_H = 150   # 底部面板高度（在 display 座標系）
+PANEL_H = 80   # 底部面板高度（在 display 座標系）
 
 # ── 中文字型 ──────────────────────────────────────────────────────────────────
 
@@ -486,149 +436,62 @@ def rounded_rect(img, x1, y1, x2, y2, r, color, thick=-1):
 
 
 class UIPanel:
-    """Mouse-controlled bottom control panel."""
+    """底部簡易控制列：球體 / 黏土 兩個大按鈕。"""
 
     def __init__(self):
-        self.drag_slider: int | None = None
-        self._slider_rects: list[tuple] = []
-        self._btn_rects:    list[tuple] = []
+        self._btn_rects: list[tuple] = []
 
     def _layout(self, dw, dh):
         panel_y = dh - PANEL_H
-        div_x   = int(dw * 0.62)
-
-        label_w = 108
-        sx0     = label_w + 14
-        sw      = div_x - sx0 - 24
-        slider_rects = []
-        for i in range(len(SLIDER_PARAMS)):
-            sy = panel_y + 18 + i * 26
-            slider_rects.append((sx0, sy, sw, 16))
-
-        bax = div_x + 18
-        baw = dw - bax - 16
-        tw  = (baw - 8) // 2
-        th1, th2 = 42, 34
-        ty1 = panel_y + 14
-        ty2 = ty1 + th1 + 10
-
-        btn_rects = [
-            (bax,          ty1, tw, th1, 'BALL',  'ball'),
-            (bax + tw + 8, ty1, tw, th1, 'CLAY',  'clay'),
-            (bax,          ty2, tw, th2, 'RESET', 'reset'),
-            (bax + tw + 8, ty2, tw, th2, 'SAVE',  'save'),
+        pad, gap = 16, 12
+        bw  = (dw - pad * 2 - gap) // 2
+        bh  = PANEL_H - pad * 2
+        by  = panel_y + pad
+        self._btn_rects = [
+            (pad,              by, bw, bh, 'ball'),
+            (pad + bw + gap,   by, bw, bh, 'clay'),
         ]
-
-        self._slider_rects = slider_rects
-        self._btn_rects    = btn_rects
         return panel_y
 
-    def draw(self, display, params, mode):
+    def draw(self, display, mode):
         dh, dw = display.shape[:2]
         panel_y = self._layout(dw, dh)
 
-        # Panel background
         ov = display.copy()
         cv2.rectangle(ov, (0, panel_y), (dw, dh), (10, 12, 22), -1)
-        display[:] = cv2.addWeighted(ov, 0.90, display, 0.10, 0)
-
-        # Top accent border (double line for depth)
+        display[:] = cv2.addWeighted(ov, 0.88, display, 0.12, 0)
         cv2.line(display, (0, panel_y),     (dw, panel_y),     (0, 100, 200), 3)
         cv2.line(display, (0, panel_y + 1), (dw, panel_y + 1), (0, 180, 255), 1)
 
-        # Section divider
-        div_x = int(dw * 0.62)
-        cv2.line(display, (div_x, panel_y + 12), (div_x, dh - 12), (35, 40, 65), 1)
-
-        # ── Sliders ──────────────────────────────────────────────────────────
-        for i, (sx, sy, sw, sh) in enumerate(self._slider_rects):
-            key = SLIDER_PARAMS[i]
-            pd  = params[key]
-            ratio  = (pd['val'] - pd['min']) / max(pd['max'] - pd['min'], 1e-9)
-            fill_x = sx + int(ratio * sw)
-            mid_y  = sy + sh // 2
-
-            # Track (dark rounded pill)
-            rounded_rect(display, sx, mid_y - 4, sx + sw, mid_y + 4, 4, (30, 35, 55))
-            # Fill
-            if fill_x > sx:
-                rounded_rect(display, sx, mid_y - 4, fill_x, mid_y + 4, 4, (0, 120, 220))
-            # Thumb: outer glow + inner bright dot
-            cv2.circle(display, (fill_x, mid_y), 12, (0, 60, 140), -1)
-            cv2.circle(display, (fill_x, mid_y),  9, (0, 200, 255), -1)
-            cv2.circle(display, (fill_x, mid_y),  9, (180, 230, 255), 1, cv2.LINE_AA)
-
-            # 標籤（中文，PIL）
-            display = put_cjk(display, SLIDER_LABELS[i],
-                               (8, mid_y - 8), _FONT_LBL, (140, 160, 200))
-            # 數值（ASCII，OpenCV 即可）
-            cv2.putText(display, f"{pd['val']:.4f}",
-                        (sx + sw + 10, mid_y + 5),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.38, (100, 140, 190), 1, cv2.LINE_AA)
-
-        # ── Buttons ──────────────────────────────────────────────────────────
-        for (bx, by, bw, bh, lbl, act) in self._btn_rects:
-            is_mode = act in ('ball', 'clay')
-            active  = (act == mode) and is_mode
-            r       = 8
-
+        LABELS = {'ball': '球體', 'clay': '黏土'}
+        for (bx, by, bw, bh, act) in self._btn_rects:
+            active = (act == mode)
+            r = 10
             if active:
-                # Glow halo behind active button
                 ov2 = display.copy()
-                rounded_rect(ov2, bx - 4, by - 4, bx + bw + 4, by + bh + 4, r + 4, (0, 80, 180), -1)
-                display[:] = cv2.addWeighted(ov2, 0.35, display, 0.65, 0)
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (0, 140, 255), -1)
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (80, 210, 255), 1)
+                rounded_rect(ov2, bx-5, by-5, bx+bw+5, by+bh+5, r+5, (0, 80, 180), -1)
+                display[:] = cv2.addWeighted(ov2, 0.30, display, 0.70, 0)
+                rounded_rect(display, bx, by, bx+bw, by+bh, r, (0, 140, 255), -1)
+                rounded_rect(display, bx, by, bx+bw, by+bh, r, (80, 210, 255), 2)
                 tc = (255, 255, 255)
-            elif is_mode:
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (20, 25, 40), -1)
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (50, 60, 95), 1)
-                tc = (100, 120, 170)
             else:
-                # Utility buttons (RESET / SAVE)
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (22, 27, 45), -1)
-                rounded_rect(display, bx, by, bx + bw, by + bh, r, (60, 70, 110), 1)
-                tc = (170, 185, 215)
+                rounded_rect(display, bx, by, bx+bw, by+bh, r, (20, 25, 40), -1)
+                rounded_rect(display, bx, by, bx+bw, by+bh, r, (50, 60, 95), 1)
+                tc = (100, 120, 170)
+            lbl  = LABELS[act]
+            bbox = _FONT_BTN.getbbox(lbl)
+            tw   = bbox[2] - bbox[0]
+            th   = bbox[3] - bbox[1]
+            display = put_cjk(display, lbl,
+                               (bx + (bw - tw) // 2, by + (bh - th) // 2),
+                               _FONT_BTN, tc)
 
-            cjk_lbl = BTN_LABELS.get(act, lbl)
-            bbox = _FONT_BTN.getbbox(cjk_lbl)
-            tw_px = bbox[2] - bbox[0]
-            th_px = bbox[3] - bbox[1]
-            tx = bx + (bw - tw_px) // 2
-            ty = by + (bh - th_px) // 2
-            display = put_cjk(display, cjk_lbl, (tx, ty), _FONT_BTN, tc)
-
-    def on_mouse(self, event, x, y, flags, extra):
-        params, obj = extra
-
+    def on_mouse(self, event, x, y, flags, obj):
         if event == cv2.EVENT_LBUTTONDOWN:
-            for (bx, by, bw, bh, lbl, act) in self._btn_rects:
-                if bx <= x <= bx + bw and by <= y <= by + bh:
-                    if   act == 'ball':  obj.set_mode('ball');  print('→ 球體模式')
-                    elif act == 'clay':  obj.set_mode('clay');  print('→ 黏土模式')
-                    elif act == 'reset': reset_params(params);  print('參數已重設')
-                    elif act == 'save':  save_params(params)
-                    return
-            for i, (sx, sy, sw, sh) in enumerate(self._slider_rects):
-                mid_y = sy + sh // 2
-                if sx - 14 <= x <= sx + sw + 14 and mid_y - 16 <= y <= mid_y + 16:
-                    self.drag_slider = i
-                    self._set_slider(i, x, params)
-                    return
-
-        elif event == cv2.EVENT_MOUSEMOVE:
-            if self.drag_slider is not None:
-                self._set_slider(self.drag_slider, x, params)
-
-        elif event == cv2.EVENT_LBUTTONUP:
-            self.drag_slider = None
-
-    def _set_slider(self, idx, mouse_x, params):
-        sx, sy, sw, sh = self._slider_rects[idx]
-        key = SLIDER_PARAMS[idx]
-        pd  = params[key]
-        ratio = max(0.0, min(1.0, (mouse_x - sx) / sw))
-        pd['val'] = round(pd['min'] + ratio * (pd['max'] - pd['min']), 6)
+            for (bx, by, bw, bh, act) in self._btn_rects:
+                if bx <= x <= bx+bw and by <= y <= by+bh:
+                    obj.set_mode(act)
+                    print(f'→ {"球體" if act == "ball" else "黏土"}模式')
 
 # ── 相機 ──────────────────────────────────────────────────────────────────────
 
@@ -652,10 +515,7 @@ def open_camera():
 # ── 主程式 ────────────────────────────────────────────────────────────────────
 
 def main():
-    wide_mode = '--wide' in sys.argv
     ensure_model()
-
-    params = load_params()
 
     vision  = mp_tasks.vision
     options = vision.HandLandmarkerOptions(
@@ -676,14 +536,15 @@ def main():
     ui        = UIPanel()
     prev_time = time.time()
     frame_ts  = 0
+    zoom      = 1.0   # 縮放比例：< 1 讓人顯示更小（Z 縮小 / X 放大）
 
     HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
     DISPLAY_W   = 1280
     fullscreen  = False
 
     cv2.namedWindow('Morph Ball', cv2.WINDOW_AUTOSIZE)
-    cv2.setMouseCallback('Morph Ball', ui.on_mouse, (params, obj))
-    print("滑鼠操作：底部滑桿拖拉調整參數，右側按鈕切換模式。  F=全螢幕  Q=離開")
+    cv2.setMouseCallback('Morph Ball', ui.on_mouse, obj)
+    print("操作：SPACE=切換模式  Z/X=縮放  F=全螢幕  Q=離開")
 
     with vision.HandLandmarker.create_from_options(options) as detector:
         while True:
@@ -691,13 +552,14 @@ def main():
             if not ret: break
             frame = cv2.flip(frame, 1)
 
-            if wide_mode:
+            # 縮放：把中央裁切區域放大回全框，讓人顯示較小
+            if zoom < 0.99:
                 fh, fw = frame.shape[:2]
-                small  = cv2.resize(frame, (int(fw*0.7), int(fh*0.7)))
-                canvas = np.zeros_like(frame)
-                ox = (fw-small.shape[1])//2; oy = (fh-small.shape[0])//2
-                canvas[oy:oy+small.shape[0], ox:ox+small.shape[1]] = small
-                frame = canvas
+                cx, cy = fw // 2, fh // 2
+                cw, ch = int(fw * zoom), int(fh * zoom)
+                x1, y1 = cx - cw//2, cy - ch//2
+                frame = cv2.resize(frame[y1:y1+ch, x1:x1+cw], (fw, fh),
+                                   interpolation=cv2.INTER_CUBIC)
 
             rgb      = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -713,7 +575,7 @@ def main():
                     hand_vels[label].update(hand_lms[INDEX_TIP].x, hand_lms[INDEX_TIP].y)
 
             cur_vels = {lbl: hv.velocity() for lbl,hv in hand_vels.items()}
-            obj.update(hands, cur_vels, params)
+            obj.update(hands, cur_vels)
             obj.draw(frame)
 
             now = time.time()
@@ -724,10 +586,10 @@ def main():
             dh = int(fh * DISPLAY_W / fw)
             display = cv2.resize(frame, (DISPLAY_W, dh), interpolation=cv2.INTER_CUBIC)
 
-            # HUD badge（中文，在 display 空間繪製保持清晰）
+            # HUD badge（中文，在 display 空間繪製）
             mode_text  = "黏土" if obj.mode == 'clay' else "球體"
             mode_color = (60, 120, 220) if obj.mode == 'clay' else (0, 160, 255)
-            badge_txt  = f" {mode_text}  手：{len(hands)}  FPS：{fps:.0f} "
+            badge_txt  = f" {mode_text}  手：{len(hands)}  FPS：{fps:.0f}  縮放：{zoom:.0%} "
             bbox = _FONT_HUD.getbbox(badge_txt)
             btw  = bbox[2] - bbox[0]
             bth  = bbox[3] - bbox[1]
@@ -737,8 +599,8 @@ def main():
             rounded_rect(display, 8, 8, btw + 24, bth + 20, 8, mode_color, 1)
             display = put_cjk(display, badge_txt, (12, 10), _FONT_HUD, (230, 235, 245))
 
-            # Draw UI panel in display space
-            ui.draw(display, params, obj.mode)
+            # 底部面板
+            ui.draw(display, obj.mode)
 
             cv2.imshow('Morph Ball', display)
             key = cv2.waitKey(1) & 0xFF
@@ -750,6 +612,12 @@ def main():
                 cv2.setWindowProperty('Morph Ball', cv2.WND_PROP_FULLSCREEN, prop)
             elif key == ord(' '):
                 obj.set_mode('clay' if obj.mode=='ball' else 'ball')
+            elif key == ord('z'):
+                zoom = max(0.4, round(zoom - 0.1, 1))
+                print(f'縮放：{zoom:.0%}')
+            elif key == ord('x'):
+                zoom = min(1.0, round(zoom + 0.1, 1))
+                print(f'縮放：{zoom:.0%}')
 
             if cv2.getWindowProperty('Morph Ball', cv2.WND_PROP_VISIBLE) < 1: break
 
