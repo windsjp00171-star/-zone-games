@@ -410,7 +410,11 @@ def main():
 
     HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
 
-    print("B=球模式  C=黏土模式  SPACE=切換  [/]=選參數  ↑↓=調整  S=存  R=重設  Q=離開")
+    print("B=球模式  C=黏土模式  SPACE=切換  [/]=選參數  +/-=調整  S=存  R=重設  F=全螢幕  Q=離開")
+
+    cv2.namedWindow('Morph Ball', cv2.WINDOW_NORMAL)
+    cv2.resizeWindow('Morph Ball', 1280, 720)
+    fullscreen = False
 
     with vision.HandLandmarker.create_from_options(options) as detector:
         while True:
@@ -456,6 +460,10 @@ def main():
             key = cv2.waitKey(1) & 0xFF
 
             if key in (ord('q'), 27): break
+            elif key == ord('f'):
+                fullscreen = not fullscreen
+                prop = cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL
+                cv2.setWindowProperty('Morph Ball', cv2.WND_PROP_FULLSCREEN, prop)
             elif key == ord('b'): obj.set_mode('ball'); print("→ 球體模式")
             elif key == ord('c'): obj.set_mode('clay'); print("→ 黏土模式")
             elif key == ord(' '): obj.set_mode('clay' if obj.mode=='ball' else 'ball')
