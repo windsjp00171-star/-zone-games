@@ -157,12 +157,15 @@ def palm_center(lms):
             sum(lms[i].y for i in _PALM_IDS)/5)
 
 def is_open(lms):
-    tips,pips = [8,12,16,20],[6,10,14,18]
+    tip_ids = [8,12,16,20]
+    pip_ids = [6,10,14,18]
     wx,wy = lms[0].x, lms[0].y
     ok = 0
-    for ti,pi in zip(tips,pips):
-        if math.hypot(lms[ti].x-wx,lms[ti].y-wy) > \
-           math.hypot(lms[pi].x-wx,lms[pi].y-wy)*0.88:
+    for ti,pi in zip(tip_ids,pip_ids):
+        tip_above = lms[ti].y < lms[pi].y   # 指尖比關節高 = 伸直
+        tip_far   = math.hypot(lms[ti].x-wx,lms[ti].y-wy) > \
+                    math.hypot(lms[pi].x-wx,lms[pi].y-wy)*0.82
+        if tip_above or tip_far:
             ok += 1
     return ok >= 3
 
@@ -190,7 +193,7 @@ class VelTracker:
 
 # ── 魔法方塊物件 ──────────────────────────────────────────────────────────────
 
-THROW_THRESH        = 0.013   # 觸發投射的速度門檻（降低更好拋）
+THROW_THRESH        = 0.008   # 觸發投射的速度門檻
 FLY_TIMEOUT_FRAMES  = 110     # 飛行幾幀後自動消失
 
 class SpellCube:
@@ -247,9 +250,10 @@ class SpellCube:
                 a = random.uniform(0,2*math.pi)
                 r = random.uniform(0.03,0.08)
                 ox,oy = self.x+math.cos(a)*r, self.y+math.sin(a)*r
+                pc = random.choice(self.face_colors)
+                bright = tuple(min(255,int(c*1.3)) for c in pc)
                 ps.add(ox,oy, (self.x-ox)*0.04,(self.y-oy)*0.04,
-                       random.randint(12,22),
-                       random.choice([(220,80,255),(150,40,220),(255,170,255)]))
+                       random.randint(12,22), bright)
             if self.progress>=1.0: self.state='held'
             if not detected or not open_palm: self._idle()
 
@@ -262,21 +266,20 @@ class SpellCube:
                 r = 0.058+self.pulse*0.01
                 bx = self.x+math.cos(a)*r
                 by = self.y+math.sin(a)*r
+                pc = random.choice(self.face_colors)
                 ps.add(bx,by, math.cos(a)*0.003+random.uniform(-0.002,0.002),
                        math.sin(a)*0.003-0.005,
-                       random.randint(14,28),
-                       random.choice([(210,65,255),(110,22,200),(255,200,255)]))
+                       random.randint(14,28), pc)
             # 投射
             if spd > THROW_THRESH:
                 vx,vy = vel_xy
-                self.vx = vx*9; self.vy = vy*9
+                self.vx = vx*14; self.vy = vy*14
                 self.state='flying'; self.fly_frames=0
                 self.no_hand_f = 0
-                ps.burst(self.x,self.y, 22,(225,110,255),speed=0.022,life=38)
+                ps.burst(self.x,self.y, 28, self.face_colors[0], speed=0.025, life=42)
             elif not detected:
-                # 手消失：等一小段再歸位（避免瞬間揮手偵測斷線就掉落）
                 self.no_hand_f += 1
-                if self.no_hand_f > 18:
+                if self.no_hand_f > 30:
                     self._idle()
             else:
                 self.no_hand_f = 0
@@ -302,7 +305,7 @@ class SpellCube:
             if self.y<0.04:  self.y=0.04;  self.vy= abs(self.vy)*0.65; bounced=True
             elif self.y>0.96:self.y=0.96;  self.vy=-abs(self.vy)*0.65; bounced=True
             if bounced:
-                ps.burst(self.x,self.y,18,(255,155,255),speed=0.020,life=32)
+                ps.burst(self.x,self.y,18,self.face_colors[0],speed=0.020,life=32)
             # 計時消失（不會無限彈）
             if self.fly_frames > FLY_TIMEOUT_FRAMES:
                 ps.burst(self.x,self.y,30,self.face_colors[0],speed=0.025,life=50)
@@ -321,11 +324,16 @@ class SpellCube:
         v3d  = _CUBE_V @ R.T
         v2d  = _proj(v3d, cx,cy, size*0.5)
 
-        # 1. 外層暈光
+        # 主色（BGR）
+        bc = self.face_colors[0]
+        bc_bright = tuple(min(255, int(c*1.4)) for c in bc)
+
+        # 1. 外層暈光（跟隨方塊顏色）
         glow_r = int(size*2.8+self.pulse*8)*int(self.progress*1)
         if glow_r>2:
             g = frame.copy()
-            cv2.circle(g,(cx,cy),glow_r,(180,35,140),-1)
+            glow_col = tuple(int(c*0.75) for c in bc)
+            cv2.circle(g,(cx,cy),glow_r,glow_col,-1)
             frame[:] = cv2.addWeighted(g,0.18*self.progress,frame,1-0.18*self.progress,0)
 
         # 2. 能量光束（持有時從掌心射出）
@@ -334,20 +342,21 @@ class SpellCube:
             beam = np.zeros_like(frame)
             for _ in range(7):
                 ox,oy = random.randint(-5,5), random.randint(-5,5)
-                cv2.line(beam,(px_s,py_s),(cx+ox,cy+oy),(200,55,255),2)
+                cv2.line(beam,(px_s,py_s),(cx+ox,cy+oy),bc,2)
             frame[:] = cv2.add(frame, cv2.GaussianBlur(beam,(9,9),0))
-            cv2.line(frame,(px_s,py_s),(cx,cy),(255,200,255),1)
+            cv2.line(frame,(px_s,py_s),(cx,cy),bc_bright,1)
 
-        # 3. 飛行光軌
+        # 3. 飛行光軌（跟隨方塊顏色）
         if self.trail:
             tl = list(self.trail)
             for i in range(1,len(tl)):
                 t = i/len(tl)
                 p1=(int(tl[i-1][0]*w),int(tl[i-1][1]*h))
                 p2=(int(tl[i][0]*w),  int(tl[i][1]*h))
-                cv2.line(frame,p1,p2,(int(200*t),int(45*t),int(255*t)),max(1,int(t*4)))
+                tc = tuple(int(c*t) for c in bc_bright)
+                cv2.line(frame,p1,p2,tc,max(1,int(t*4)))
 
-        # 4. 符文環
+        # 4. 符文環（跟隨方塊顏色）
         if self.state in('held','flying') and self.progress>0.6:
             pu = 0.7+self.pulse*0.3
             for ring_r, n_pts, spd in [(size*2.0,8,1.0),(size*3.0,14,-0.65)]:
@@ -355,11 +364,11 @@ class SpellCube:
                 for j in range(n_pts):
                     a = self.rune_a*spd + 2*math.pi*j/n_pts
                     rx,ry = cx+int(math.cos(a)*ring_r), cy+int(math.sin(a)*ring_r)
-                    br = int(170*self.progress*pu)
-                    col=(br//2, br//4, br)
+                    br_f = self.progress*pu
+                    col  = tuple(int(c*br_f*0.8) for c in bc_bright)
                     cv2.circle(frame,(rx,ry),3,col,-1)
                     if j%3==0:
-                        cv2.circle(frame,(rx,ry),6,(col[0]//2,col[1]//2,col[2]//2),1)
+                        cv2.circle(frame,(rx,ry),6,tuple(c//2 for c in col),1)
 
         # 5. 面（painter's algorithm，半透明）
         face_order=[]
@@ -380,12 +389,11 @@ class SpellCube:
             cv2.fillPoly(face_layer,[pts],col)
         frame[:]=cv2.addWeighted(face_layer,0.55,frame,0.45,0)
 
-        # 6. 霓虹邊線（Gaussian blur glow）
+        # 6. 霓虹邊線（跟隨方塊顏色）
         edge_layer=np.zeros_like(frame)
-        ib=int(255*self.progress)
-        pulse_b=int(ib*(0.7+self.pulse*0.3))
-        ec=(pulse_b//2, pulse_b//4, pulse_b)
-        eb=(pulse_b,    pulse_b//2, pulse_b)
+        pulse_f = 0.7+self.pulse*0.3
+        ec = tuple(int(c*self.progress*pulse_f*0.7) for c in bc_bright)
+        eb = tuple(int(c*self.progress*pulse_f)     for c in bc_bright)
         for a,b in _CUBE_EDGES:
             cv2.line(edge_layer,v2d[a],v2d[b],ec,3)
             cv2.line(edge_layer,v2d[a],v2d[b],eb,1)
@@ -394,7 +402,7 @@ class SpellCube:
 
         # 頂點亮點
         for pt in v2d:
-            cv2.circle(frame,pt,3,(255,210,255),-1)
+            cv2.circle(frame,pt,3,bc_bright,-1)
 
 # ── 相機 ──────────────────────────────────────────────────────────────────────
 
