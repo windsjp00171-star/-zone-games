@@ -56,9 +56,19 @@ CLAY_DRAG    = 0.60     # 黏土阻力
 
 # ── 手部常數 ──────────────────────────────────────────────────────────────────
 
-INDEX_TIP    = 8
-THUMB_TIP    = 4
+INDEX_TIP     = 8
+THUMB_TIP     = 4
 FINGERTIP_IDS = [4, 8, 12, 16, 20]
+_PALM_LMS     = [0, 5, 9, 13, 17]   # 掌心五點
+
+def palm_center(lms):
+    return (sum(lms[i].x for i in _PALM_LMS) / len(_PALM_LMS),
+            sum(lms[i].y for i in _PALM_LMS) / len(_PALM_LMS))
+
+def is_fist(lms):
+    """四指指尖都比關節低（靠近手腕）= 握拳"""
+    tips = [8,12,16,20]; pips = [6,10,14,18]
+    return sum(1 for t,p in zip(tips,pips) if lms[t].y > lms[p].y) >= 3
 
 HAND_CONNECTIONS = [
     (0,1),(1,2),(2,3),(3,4),
@@ -165,27 +175,28 @@ class MorphObject:
             self.bounce_squeeze = min(speed * 8, 0.5)
 
     def update(self, hands, hand_vels):
+        # 指尖 + 掌心都能形變球體
         all_tips = [(lms[tid].x, lms[tid].y)
                     for lms in hands.values()
                     for tid in FINGERTIP_IDS]
+        all_tips += [palm_center(lms) for lms in hands.values()]
 
-        # ── 抓取 ──
-        prev_grabbed   = self.grabbed_by   # 記住是哪隻手抓的
+        # ── 抓取（握拳 + 掌心靠近球）──
+        prev_grabbed   = self.grabbed_by
         self.grabbed_by = None
         for label, lms in hands.items():
-            if pinch_dist(lms) < GRAB_PINCH_DIST:
-                ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-                if math.hypot(ix-self.cx, iy-self.cy) < GRAB_BALL_RANGE:
-                    self.grabbed_by = label
-                    self.cx = ix - self.grab_offset[0]
-                    self.cy = iy - self.grab_offset[1]
-                    self.vx = self.vy = 0.0
-                    break
+            px, py = palm_center(lms)
+            if is_fist(lms) and math.hypot(px-self.cx, py-self.cy) < GRAB_BALL_RANGE:
+                self.grabbed_by = label
+                self.cx = px - self.grab_offset[0]
+                self.cy = py - self.grab_offset[1]
+                self.vx = self.vy = 0.0
+                break
 
         if self.grabbed_by:
             lms = hands[self.grabbed_by]
-            ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-            self.grab_offset = (ix-self.cx, iy-self.cy)
+            px, py = palm_center(lms)
+            self.grab_offset = (px-self.cx, py-self.cy)
         else:
             self.grab_offset = (0.0, 0.0)
 
@@ -195,15 +206,14 @@ class MorphObject:
             self.vx += vel[0] * THROW_MULT
             self.vy += vel[1] * THROW_MULT
 
-        # 手指推力（球模式）
+        # 掌心推力（球模式，用整個手掌推）
         if not self.grabbed_by and self.mode == 'ball':
             for label, vel in hand_vels.items():
                 if label not in hands: continue
-                lms = hands[label]
-                ix, iy = lms[INDEX_TIP].x, lms[INDEX_TIP].y
-                d     = math.hypot(ix-self.cx, iy-self.cy)
+                px, py = palm_center(hands[label])
+                d     = math.hypot(px-self.cx, py-self.cy)
                 speed = math.hypot(vel[0], vel[1])
-                if d < self.radius*1.8 and speed > PUSH_THRESH:
+                if d < self.radius*2.0 and speed > PUSH_THRESH:
                     nx, ny = vel[0]/speed, vel[1]/speed
                     self.vx += nx * speed * PUSH_FORCE
                     self.vy += ny * speed * PUSH_FORCE
@@ -574,7 +584,8 @@ def main():
                 hands[label] = hand_lms
                 draw_hand(frame, hand_lms, HAND_COLORS.get(label,(200,200,200)))
                 if label in hand_vels:
-                    hand_vels[label].update(hand_lms[INDEX_TIP].x, hand_lms[INDEX_TIP].y)
+                    pcx, pcy = palm_center(hand_lms)
+                    hand_vels[label].update(pcx, pcy)
 
             cur_vels = {lbl: hv.velocity() for lbl,hv in hand_vels.items()}
             obj.update(hands, cur_vels)
