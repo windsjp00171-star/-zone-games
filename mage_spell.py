@@ -177,6 +177,19 @@ def detect_gesture(lms):
 def is_open(lms):
     return detect_gesture(lms) == 'open'
 
+def palm_facing_camera(lms, handedness='Right'):
+    """
+    用手掌法向量判斷是否朝向鏡頭。
+    叉積 (wrist→index_MCP) × (wrist→pinky_MCP) 的 z 分量：
+      右手朝向鏡頭 → z < 0
+      左手朝向鏡頭 → z > 0
+    """
+    w  = lms[0];  i5 = lms[5];  p17 = lms[17]
+    v1 = (i5.x-w.x,  i5.y-w.y,  i5.z-w.z)
+    v2 = (p17.x-w.x, p17.y-w.y, p17.z-w.z)
+    nz = v1[0]*v2[1] - v1[1]*v2[0]   # z 分量
+    return (nz < 0) if handedness == 'Right' else (nz > 0)
+
 def draw_hand(frame, lms):
     h,w = frame.shape[:2]
     pts = [(int(l.x*w),int(l.y*h)) for l in lms]
@@ -241,7 +254,8 @@ class SpellCube:
             r,g,b = colorsys.hsv_to_rgb(hv, sv, vv)
             self.face_colors.append((int(b*255), int(g*255), int(r*255)))
 
-    def update(self, px, py, tip_x, tip_y, detected, gesture, spd, vel_xy, ps: ParticleSystem):
+    def update(self, px, py, tip_x, tip_y, detected, gesture, spd, vel_xy, ps: ParticleSystem,
+               handedness='Right', lms=None):
         # px,py = 掌心；tip_x,tip_y = 食指尖
         open_palm = (gesture == 'open')
 
@@ -258,7 +272,9 @@ class SpellCube:
         self.pulse   = (math.sin(time.time()*4)+1)*0.5
 
         if self.state == 'idle':
-            if detected and open_palm:
+            # 必須手掌張開 + 朝向鏡頭 才觸發召喚
+            facing = (lms is None or palm_facing_camera(lms, handedness))
+            if detected and open_palm and facing:
                 self.state = 'conjuring'
                 self.progress = 0.0
                 self.x, self.y = px, py
@@ -277,7 +293,9 @@ class SpellCube:
                 ps.add(ox,oy, (self.x-ox)*0.04,(self.y-oy)*0.04,
                        random.randint(12,22), bright)
             if self.progress>=1.0: self.state='held'
-            if not detected or (gesture == 'fist'): self._idle()
+            # 把手背過去 or 握拳 = 取消召喚
+            facing = (lms is None or palm_facing_camera(lms, handedness))
+            if not detected or (gesture == 'fist') or not facing: self._idle()
 
         elif self.state == 'held':
             if gesture == 'point':
@@ -571,7 +589,8 @@ def main():
                         trackers[label].push(px, py)
                     spd = trackers[label].speed()
                     vel = trackers[label].vel()
-                    cube.update(px,py,tip_x,tip_y,True,gesture,spd,vel,ps)
+                    cube.update(px,py,tip_x,tip_y,True,gesture,spd,vel,ps,
+                                handedness=label,lms=lms)
                     cube.draw(frame,px,py)
                 else:
                     cube.update(cube.x,cube.y,cube.x,cube.y,False,'fist',0,(0,0),ps)
