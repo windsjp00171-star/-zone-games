@@ -15,6 +15,7 @@ import numpy as np
 import mediapipe as mp
 import mediapipe.tasks as mp_tasks
 from PIL import Image, ImageDraw, ImageFont
+from tutorial import TutorialOverlay, MAGE_SPELL_CARDS
 
 # ── 模型 ──────────────────────────────────────────────────────────────────────
 
@@ -481,8 +482,9 @@ def main():
         print("找不到相機。"); sys.exit(1)
 
     active_cubes  = {'Left':SpellCube('Left'), 'Right':SpellCube('Right')}
-    flying_cubes  = []   # 已拋出的方塊，獨立飛行
+    flying_cubes  = []
     trackers      = {'Left':VelTracker(), 'Right':VelTracker()}
+    guide         = TutorialOverlay('法師魔法 — 手勢導引', MAGE_SPELL_CARDS)
     ps      = ParticleSystem()
 
     DISPLAY_W  = 1280
@@ -575,9 +577,14 @@ def main():
             hud=f" ✦ {status}  手：{len(hands)}  FPS：{fps:.0f} "
             display=put_cjk(display,hud,(10,10),color=(200,140,255))
 
+            # 手勢導引覆蓋層
+            guide.tick()
+            display=guide.draw(display)
+
             cv2.imshow('Mage Spell',display)
             key=cv2.waitKey(1)&0xFF
             if key in(ord('q'),27): break
+            elif key==ord('h'): guide.toggle()
             elif key==ord('f'):
                 fullscreen=not fullscreen
                 cv2.setWindowProperty('Mage Spell',cv2.WND_PROP_FULLSCREEN,

@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 import mediapipe as mp
 from PIL import Image, ImageDraw, ImageFont
+from tutorial import TutorialOverlay, MORPH_BALL_CARDS
 import mediapipe.tasks as mp_tasks
 
 # ── 模型 ──────────────────────────────────────────────────────────────────────
@@ -574,11 +575,12 @@ def main():
     obj             = MorphObject(x=0.5, y=0.38, radius=0.13)
     hand_vels       = {'Left': HandVelocity(), 'Right': HandVelocity()}
     ui              = UIPanel()
+    guide           = TutorialOverlay('球體 / 黏土 — 手勢導引', MORPH_BALL_CARDS)
     prev_time       = time.time()
     frame_ts        = 0
     zoom            = 1.0
-    gesture_frames  = 0   # 連續偵測到切換手勢的幀數
-    GESTURE_THRESH  = 20  # 持續 20 幀觸發切換
+    gesture_frames  = 0
+    GESTURE_THRESH  = 20
 
     HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
     DISPLAY_W   = 1280
@@ -655,10 +657,15 @@ def main():
             # 底部面板
             display = ui.draw(display, obj.mode)
 
+            # 手勢導引覆蓋層
+            guide.tick()
+            display = guide.draw(display)
+
             cv2.imshow('Morph Ball', display)
             key = cv2.waitKey(1) & 0xFF
 
             if key in (ord('q'), 27): break
+            elif key == ord('h'): guide.toggle()
             elif key == ord('f'):
                 fullscreen = not fullscreen
                 prop = cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL
