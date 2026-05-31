@@ -132,10 +132,10 @@ class MorphObject:
         self.grab_offset = (0.0, 0.0)
         self.angles = [2*math.pi*i/N_VERTS for i in range(N_VERTS)]
         self.radii  = [1.0] * N_VERTS
-        # 黏土記憶形狀（慢慢跟著當前形狀走）
         self.clay_memory = [1.0] * N_VERTS
         self.bounce_squeeze = 0.0
-        self.mode = 'ball'    # 'ball' or 'clay'
+        self.mode  = 'ball'
+        self.trail = collections.deque(maxlen=30)  # 速度光尾
 
     def set_mode(self, mode):
         if mode == self.mode: return
@@ -184,10 +184,31 @@ class MorphObject:
             self.bounce_squeeze = min(speed * 8, 0.5)
 
     def update(self, hands, hand_vels):
+        # 記錄軌跡（速度光尾用）
+        spd = math.hypot(self.vx, self.vy)
+        if spd > 0.004:
+            self.trail.append((self.cx, self.cy, spd))
+
         all_tips = [(lms[tid].x, lms[tid].y)
                     for lms in hands.values()
                     for tid in FINGERTIP_IDS]
         all_tips += [palm_center(lms) for lms in hands.values()]
+
+        # ── 磁力吸引（球模式，食指指向球）─────────────────────────────��────
+        if self.mode == 'ball' and not self.grabbed_by:
+            for lms in hands.values():
+                # 偵測食指是否「指向」球：食指尖比中指尖更靠近球
+                tip8  = (lms[8].x,  lms[8].y)
+                tip12 = (lms[12].x, lms[12].y)
+                d8  = math.hypot(tip8[0]-self.cx,  tip8[1]-self.cy)
+                d12 = math.hypot(tip12[0]-self.cx, tip12[1]-self.cy)
+                if d8 < d12 * 0.85 and d8 < self.radius * 3.5:
+                    # 食指指向球：施加磁力吸引
+                    mag = max(0.0, 1.0 - d8/(self.radius*3.5)) ** 2
+                    dx = tip8[0] - self.cx; dy = tip8[1] - self.cy
+                    dist = math.hypot(dx, dy) + 1e-6
+                    self.vx += (dx/dist) * mag * 0.0018
+                    self.vy += (dy/dist) * mag * 0.0018
 
         if self.mode == 'clay':
             # ── 黏土：多手同時推動，無重力 ──────────────────────────────────
@@ -305,6 +326,25 @@ class MorphObject:
         cx_px = int(self.cx * w)
         cy_px = int(self.cy * h)
         scale = min(w, h)
+
+        # ── 速度光尾 ─────────────────────────────────────────────────────────
+        if self.mode == 'ball' and len(self.trail) >= 2:
+            tl = list(self.trail)
+            trail_layer = np.zeros_like(frame)
+            for i in range(1, len(tl)):
+                t   = i / len(tl)
+                spd = tl[i][2]
+                px1 = int(tl[i-1][0]*w); py1 = int(tl[i-1][1]*h)
+                px2 = int(tl[i][0]*w);   py2 = int(tl[i][1]*h)
+                # 顏色：低速藍→中速青→高速橙
+                heat = min(spd / 0.03, 1.0)
+                r = int(255 * heat)
+                g = int(180 * (1-abs(heat-0.5)*2))
+                b = int(255 * (1-heat))
+                r_px = max(1, int(self.radius * scale * 0.5 * t))
+                cv2.line(trail_layer, (px1,py1), (px2,py2), (b,g,r), r_px)
+            frame[:] = cv2.add(frame,
+                cv2.GaussianBlur(trail_layer,(11,11),0))
 
         pts = []
         for i, angle in enumerate(self.angles):

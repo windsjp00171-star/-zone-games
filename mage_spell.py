@@ -220,12 +220,15 @@ class SpellCube:
         self.fly_frames  = 0
         self.no_hand_f   = 0
         self.face_colors = list(_FACE_BGR)
-        self.spin_rate   = 0.055   # 慢轉（掌心模式）
-        self.gesture     = 'open'  # 目前手勢
+        self.spin_rate   = 0.055
+        self.gesture     = 'open'
+        self.charge      = 0        # 充能幀數（比1靜止時累積）
+        self.charge_max  = 80       # 滿充能幀數
 
     def _idle(self):
         self.state = 'idle'; self.progress = 0.0
-        self.trail.clear(); self.fly_frames = 0; self.no_hand_f = 0
+        self.trail.clear(); self.fly_frames = 0
+        self.no_hand_f = 0; self.charge = 0
 
     def _randomize_colors(self):
         import colorsys
@@ -278,16 +281,28 @@ class SpellCube:
 
         elif self.state == 'held':
             if gesture == 'point':
-                # ── 比1：方塊瞬移到食指尖，劇烈旋轉 ──
+                # ── 比1：方塊瞬移到食指尖，劇烈旋轉 + 充能 ──
                 self.x = tip_x
                 self.y = tip_y
-                # 指尖粒子噴射（表示能量集中）
-                if random.random() < 0.45:
-                    a = random.uniform(0,2*math.pi)
+                # 低速時累積充能，高速觸發拋出
+                if spd < THROW_THRESH:
+                    self.charge = min(self.charge + 1, self.charge_max)
+                charge_ratio = self.charge / self.charge_max
+                # 充能粒子：越滿越多越亮
+                emit_prob = 0.3 + charge_ratio * 0.5
+                if random.random() < emit_prob:
+                    a = random.uniform(0, 2*math.pi)
+                    r_spread = 0.004 + charge_ratio * 0.010
                     pc = random.choice(self.face_colors)
+                    bright = tuple(min(255, int(c * (1 + charge_ratio))) for c in pc)
                     ps.add(tip_x, tip_y,
-                           math.cos(a)*0.006, math.sin(a)*0.006,
-                           random.randint(6,15), pc, r=4)
+                           math.cos(a)*r_spread, math.sin(a)*r_spread,
+                           random.randint(8, 20+int(charge_ratio*20)), bright,
+                           r=int(4+charge_ratio*6))
+                # 充能滿時外圈光環閃爍
+                if self.charge >= self.charge_max:
+                    h_frame, w_frame = 1, 1   # 會在 draw() 用實際尺寸
+                    # 在 draw 裡處理：用 self.charge 判斷
             elif open_palm:
                 # ── 張開手掌：浮在掌心，慢速旋轉 ──
                 self.x += (px-self.x)*0.28
@@ -307,11 +322,21 @@ class SpellCube:
             # 投射：任何手勢快速揮動都能拋出
             if spd > THROW_THRESH:
                 vx,vy = vel_xy
-                mult = 18 if gesture == 'point' else 14  # 比1拋更有力
+                charge_ratio = self.charge / self.charge_max
+                base_mult = 18 if gesture == 'point' else 14
+                mult = base_mult * (1 + charge_ratio * 1.8)  # 充能最多 2.8x
                 self.vx = vx*mult; self.vy = vy*mult
                 self.state='flying'; self.fly_frames=0
                 self.no_hand_f = 0
-                ps.burst(self.x,self.y, 30, self.face_colors[0], speed=0.028, life=45)
+                # 充能越多爆炸越大
+                n_burst = int(30 + charge_ratio * 50)
+                spd_burst = 0.028 + charge_ratio * 0.025
+                ps.burst(self.x,self.y, n_burst, self.face_colors[0],
+                         speed=spd_burst, life=int(45+charge_ratio*40))
+                if charge_ratio > 0.5:
+                    for col in self.face_colors[1:]:
+                        ps.burst(self.x,self.y, 15, col, speed=spd_burst*0.7, life=40)
+                self.charge = 0
             elif not detected:
                 self.no_hand_f += 1
                 if self.no_hand_f > 30:
@@ -366,6 +391,20 @@ class SpellCube:
         # 主色（BGR）
         bc = self.face_colors[0]
         bc_bright = tuple(min(255, int(c*1.4)) for c in bc)
+        charge_ratio = self.charge / self.charge_max if self.charge_max else 0
+
+        # 0. 充能光環（比1蓄力中）
+        if self.state == 'held' and charge_ratio > 0:
+            ring_r = int(size * (1.5 + charge_ratio * 2.5))
+            # 搏動：充能越滿跳動越快
+            pulse_freq = 3 + charge_ratio * 8
+            ring_alpha = charge_ratio * (0.5 + 0.5*math.sin(time.time()*pulse_freq))
+            ring_col = tuple(min(255, int(c * (0.7 + charge_ratio*0.5))) for c in bc_bright)
+            ring_layer = np.zeros_like(frame)
+            cv2.circle(ring_layer, (cx,cy), ring_r, ring_col, max(2, int(charge_ratio*5)))
+            if charge_ratio >= 1.0:
+                cv2.circle(ring_layer, (cx,cy), ring_r+6, bc_bright, 2)
+            frame[:] = cv2.add(frame, cv2.GaussianBlur(ring_layer,(15,15),0))
 
         # 1. 外層暈光（跟隨方塊顏色）
         glow_r = int(size*2.8+self.pulse*8)*int(self.progress*1)
@@ -550,6 +589,40 @@ def main():
                 if fc.state!='idle':
                     still_flying.append(fc)
             flying_cubes=still_flying
+
+            # ── 雙手魔法陣：兩手都持有方塊時出現連線光束 ──
+            held_cubes = [c for c in active_cubes.values() if c.state=='held']
+            if len(held_cubes) == 2:
+                fh2,fw2 = frame.shape[:2]
+                c0, c1  = held_cubes
+                p0 = (int(c0.x*fw2), int(c0.y*fh2))
+                p1 = (int(c1.x*fw2), int(c1.y*fh2))
+                beam_layer = np.zeros_like(frame)
+                # 主光束
+                cv2.line(beam_layer, p0, p1,
+                         tuple(min(255,c+60) for c in c0.face_colors[0]), 4)
+                cv2.line(beam_layer, p0, p1, c1.face_colors[0], 2)
+                # 震動粒子沿光束飄移
+                if random.random() < 0.6:
+                    t  = random.random()
+                    mx = int(p0[0]*(1-t)+p1[0]*t)
+                    my = int(p0[1]*(1-t)+p1[1]*t)
+                    col = c0.face_colors[0] if t < 0.5 else c1.face_colors[0]
+                    ps.add(mx/fw2, my/fh2,
+                           random.uniform(-0.003,0.003),
+                           random.uniform(-0.003,0.003),
+                           random.randint(10,20), col, r=4)
+                # 中心魔法陣
+                mid = ((p0[0]+p1[0])//2, (p0[1]+p1[1])//2)
+                r_ring = int(math.hypot(p1[0]-p0[0],p1[1]-p0[1])*0.15)
+                if r_ring > 5:
+                    col_mix = tuple((a+b)//2 for a,b in
+                                    zip(c0.face_colors[0],c1.face_colors[0]))
+                    cv2.circle(beam_layer, mid, r_ring, col_mix, 2)
+                    cv2.circle(beam_layer, mid, r_ring+5,
+                               tuple(c//2 for c in col_mix), 1)
+                frame[:] = cv2.add(frame, cv2.GaussianBlur(beam_layer,(11,11),0))
+                frame[:] = cv2.add(frame, beam_layer)
 
             # 粒子（加法混合）
             ps.update()
