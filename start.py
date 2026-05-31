@@ -29,15 +29,14 @@ def main():
         input("按 Enter 結束…")
         return
 
-    idx_url  = (BASE / 'index.html').as_uri()
-    host_url = (BASE / 'host.html').as_uri()
-    webbrowser.open(idx_url)
+    webbrowser.open('http://localhost:8766/index.html')
     time.sleep(0.4)
-    webbrowser.open(host_url)
+    webbrowser.open('http://localhost:8766/host.html')
 
     print()
-    print("  大螢幕 ➜  index.html（投影幕）")
-    print("  主持人 ➜  host.html")
+    print("  大螢幕 ➜  http://localhost:8766/index.html")
+    print("  主持人 ➜  http://localhost:8766/host.html")
+    print("  （平板/手機連同 WiFi 可用伺服器 IP 開啟）")
     print()
     print("  按 Ctrl+C 停止伺服器")
     print("=" * 52)

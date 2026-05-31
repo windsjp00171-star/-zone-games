@@ -4,18 +4,44 @@ zone_server.py — 區域體感遊戲伺服器
   python zone_server.py           ← 相機模式
   python zone_server.py --demo    ← 無相機測試
 
-WebSocket：ws://localhost:8765
-  大螢幕開啟 index.html
-  主持人開啟 host.html
+瀏覽器（同一台電腦）：
+  大螢幕  →  http://localhost:8766/index.html
+  主持人  →  http://localhost:8766/host.html
+
+區域網路（其他設備）：
+  把 localhost 換成本機 IP，如 http://192.168.1.5:8766/index.html
 """
 
 import sys, os, math, time, threading, asyncio, json, urllib.request
+import pathlib, socket, http.server, socketserver
 import cv2
 import mediapipe as mp
 import mediapipe.tasks as mp_tasks
 import numpy as np
 import websockets
 from websockets.server import serve as ws_serve
+
+BASE_DIR = pathlib.Path(__file__).parent
+
+# ── 本機 IP ───────────────────────────────────────────────────────────────────
+
+def get_local_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            return s.getsockname()[0]
+    except:
+        return 'localhost'
+
+# ── HTTP 靜態檔案伺服器（port 8766）────────────────────────────────────────────
+
+def _http_server():
+    class _H(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, directory=str(BASE_DIR), **kw)
+        def log_message(self, *a): pass
+    with socketserver.TCPServer(('', 8766), _H) as srv:
+        srv.serve_forever()
 
 # ── 模型 ──────────────────────────────────────────────────────────────────────
 
@@ -329,17 +355,18 @@ async def main_async(demo: bool):
     global _loop
     _loop = asyncio.get_event_loop()
 
-    t = threading.Thread(target=detection_thread, args=(demo,), daemon=True)
-    t.start()
+    threading.Thread(target=detection_thread, args=(demo,), daemon=True).start()
+    threading.Thread(target=_http_server, daemon=True).start()
 
-    print("─" * 52)
-    print("  WebSocket  →  ws://localhost:8765")
-    print("  大螢幕     →  開啟 index.html")
-    print("  主持人     →  開啟 host.html")
+    ip = get_local_ip()
+    print("─" * 56)
+    print(f"  大螢幕  →  http://{ip}:8766/index.html")
+    print(f"  主持人  →  http://{ip}:8766/host.html")
+    print(f"  （同 WiFi 的平板也可用上方網址）")
     print("  Ctrl+C 停止")
-    print("─" * 52)
+    print("─" * 56)
 
-    async with ws_serve(ws_handler, "localhost", 8765):
+    async with ws_serve(ws_handler, "0.0.0.0", 8765):
         await asyncio.Future()
 
 def main():

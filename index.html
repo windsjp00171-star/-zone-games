@@ -444,7 +444,8 @@ function render(s){
 
 /* ── WebSocket ───────────────────────────────────────────── */
 function connect(){
-  const ws=new WebSocket('ws://localhost:8765');
+  const host=location.hostname||'localhost';
+  const ws=new WebSocket(`ws://${host}:8765`);
   ws.onopen=()=>{document.getElementById('ws-dot').className='on';document.getElementById('ws-label').textContent='已連接 ✓'};
   ws.onmessage=e=>render(JSON.parse(e.data));
   ws.onclose=()=>{document.getElementById('ws-dot').className='';document.getElementById('ws-label').textContent='斷線，重連中…';setTimeout(connect,3000)};

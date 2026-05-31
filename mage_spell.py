@@ -795,13 +795,14 @@ def main():
     magic_circle = MagicCircle()
     portals      = {'Left': Portal('Left'), 'Right': Portal('Right')}
     shields      = {'Left': MagicShield('Left'), 'Right': MagicShield('Right')}
+    scores        = {'Left': 0, 'Right': 0}   # 攔截積分
 
     DISPLAY_W  = 1280
     fullscreen = False
-    zoom       = 1.0    # 1.0 = 全視野，>1 = 放大
+    zoom       = 1.0
     prev_time  = time.time()
     frame_ts   = 0
-    vignette   = None   # 預計算暈影遮罩
+    vignette   = None
 
     cv2.namedWindow('Mage Spell', cv2.WINDOW_AUTOSIZE)
     print("張開手掌 → 召喚魔法方塊  快速揮手 → 投射  F=全螢幕  Q=離開")
@@ -878,13 +879,14 @@ def main():
             surviving = []
             for fc in flying_cubes:
                 intercepted = False
+                scorer = None
                 # 1. 護盾格擋
-                for shield in shields.values():
+                for slabel, shield in shields.items():
                     if shield.check_block(fc, ps):
-                        intercepted = True; break
+                        intercepted = True; scorer = slabel; break
                 # 2. 握拳擊碎
                 if not intercepted:
-                    for lms in hands.values():
+                    for hlabel, lms in hands.items():
                         hpx, hpy = palm_center(lms)
                         if (math.hypot(hpx-fc.x, hpy-fc.y) < CATCH_DIST
                                 and detect_gesture(lms) == 'fist'):
@@ -892,7 +894,9 @@ def main():
                             for col in fc.face_colors[1::2]:
                                 ps.burst(fc.x,fc.y, 18, col, speed=0.028, life=38)
                             ps.burst(fc.x,fc.y, 25, (255,255,255), speed=0.022, life=30)
-                            intercepted = True; break
+                            intercepted = True; scorer = hlabel; break
+                if scorer and scorer in scores:
+                    scores[scorer] += 1
                 if not intercepted:
                     surviving.append(fc)
             flying_cubes = surviving
@@ -966,6 +970,13 @@ def main():
             zoom_hint = f"  縮放：{zoom:.1f}×" if zoom>1.01 else ""
             hud=f" ✦ {status}  手：{len(hands)}  FPS：{fps:.0f}{zoom_hint} "
             display=put_cjk(display,hud,(10,10),color=(200,140,255))
+            # 積分牌（左右兩側）
+            dh2,dw2=display.shape[:2]
+            sc_l, sc_r = scores['Left'], scores['Right']
+            display=put_cjk(display,f'左手  {sc_l}',(18, dh2-52),
+                            color=(120,220,255),font=_FONT_BIG)
+            display=put_cjk(display,f'{sc_r}  右手',(dw2-130, dh2-52),
+                            color=(255,180,120),font=_FONT_BIG)
 
             # 手勢導引覆蓋層
             guide.tick()
@@ -981,6 +992,7 @@ def main():
                     cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL)
             elif key==ord('z'): zoom=min(round(zoom+0.1,1),3.0); vignette=None
             elif key==ord('x'): zoom=max(round(zoom-0.1,1),1.0); vignette=None
+            elif key==ord('r'): scores['Left']=0; scores['Right']=0
             if cv2.getWindowProperty('Mage Spell',cv2.WND_PROP_VISIBLE)<1: break
 
     cap.release()

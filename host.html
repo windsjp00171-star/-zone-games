@@ -273,7 +273,8 @@ function syncConfigInputs(cfg){
 
 /* ── WebSocket ──────────────────────────────────────────────── */
 function connect(){
-  ws = new WebSocket('ws://localhost:8765');
+  const host = location.hostname || 'localhost';
+  ws = new WebSocket(`ws://${host}:8765`);
   ws.onopen = () => {
     document.getElementById('dot').className = 'on';
     document.getElementById('conn').textContent = '已連接 ✓';
