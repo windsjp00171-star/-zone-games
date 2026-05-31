@@ -278,18 +278,35 @@ class SpellCube:
         self.pulse   = (math.sin(time.time()*4)+1)*0.5
 
         if self.state == 'idle':
-            # 必須手掌張開 + 朝向鏡頭 才觸發召喚
             facing = (lms is None or palm_facing_up(lms, handedness))
-            if detected and open_palm and facing:
-                self.state = 'conjuring'
-                self.progress = 0.0
-                self.x, self.y = px, py
-                self._randomize_colors()
+            if detected:
+                if open_palm and facing:
+                    # ── 掌心朝上張開 → 掌心生成 ──
+                    self.state = 'conjuring'
+                    self.progress = 0.0
+                    self.x, self.y = px, py
+                    self._spawn_mode = 'palm'
+                    self._randomize_colors()
+                elif gesture == 'point':
+                    # ── 比1 → 指尖野生成（快速、旋轉從一開始就劇烈）──
+                    self.state = 'conjuring'
+                    self.progress = 0.0
+                    self.x, self.y = tip_x, tip_y
+                    self._spawn_mode = 'point'
+                    self.spin_rate = 0.14
+                    self._randomize_colors()
 
         elif self.state == 'conjuring':
             self.progress = min(1.0, self.progress + 1/self.CONJURE_FRAMES)
-            self.x += (px-self.x)*0.22
-            self.y += (py-self.y)*0.22
+            # 跟隨生成點：掌心模式跟掌心，指尖模式跟指尖
+            if getattr(self, '_spawn_mode', 'palm') == 'point':
+                self.x += (tip_x-self.x)*0.35
+                self.y += (tip_y-self.y)*0.35
+                anchor_x, anchor_y = tip_x, tip_y
+            else:
+                self.x += (px-self.x)*0.22
+                self.y += (py-self.y)*0.22
+                anchor_x, anchor_y = px, py
             if random.random() < self.progress*0.55:
                 a = random.uniform(0,2*math.pi)
                 r = random.uniform(0.03,0.08)
@@ -299,15 +316,17 @@ class SpellCube:
                 ps.add(ox,oy, (self.x-ox)*0.04,(self.y-oy)*0.04,
                        random.randint(12,22), bright)
             if self.progress>=1.0: self.state='held'
-            # 把手背過去 or 握拳 = 取消召喚
             facing = (lms is None or palm_facing_up(lms, handedness))
-            if not detected or (gesture == 'fist') or not facing: self._idle()
+            spawn_mode = getattr(self, '_spawn_mode', 'palm')
+            cancel = not detected or gesture == 'fist'
+            if spawn_mode == 'palm': cancel = cancel or not facing
+            if cancel: self._idle()
 
         elif self.state == 'held':
             if gesture == 'point':
-                # ── 比1：方塊瞬移到食指尖，劇烈旋轉 + 充能 ──
-                self.x = tip_x
-                self.y = tip_y
+                # ── 比1：跟隨指尖（平滑），劇烈旋轉 + 充能 ──
+                self.x += (tip_x-self.x)*0.35
+                self.y += (tip_y-self.y)*0.35
                 # 低速時累積充能，高速觸發拋出
                 if spd < THROW_THRESH:
                     self.charge = min(self.charge + 1, self.charge_max)
