@@ -193,7 +193,7 @@ class VelTracker:
 
 # ── 魔法方塊物件 ──────────────────────────────────────────────────────────────
 
-THROW_THRESH        = 0.008   # 觸發投射的速度門檻
+THROW_THRESH        = 0.018   # 觸發投射的速度門檻
 FLY_TIMEOUT_FRAMES  = 110     # 飛行幾幀後自動消失
 
 class SpellCube:
@@ -387,7 +387,8 @@ class SpellCube:
             light=max(0.25,min(1.0,nz*0.65+0.45))
             col=tuple(int(c*light*self.progress) for c in self.face_colors[fi])
             cv2.fillPoly(face_layer,[pts],col)
-        frame[:]=cv2.addWeighted(face_layer,0.55,frame,0.45,0)
+        # 加法混合：只疊加方塊顏色，背景不變暗
+        frame[:]=cv2.add(frame,(face_layer.astype(np.float32)*0.7).astype(np.uint8))
 
         # 6. 霓虹邊線（跟隨方塊顏色）
         edge_layer=np.zeros_like(frame)
@@ -441,8 +442,9 @@ def main():
     if cap is None:
         print("找不到相機。"); sys.exit(1)
 
-    cubes   = {'Left':SpellCube('Left'), 'Right':SpellCube('Right')}
-    trackers= {'Left':VelTracker(),      'Right':VelTracker()}
+    active_cubes  = {'Left':SpellCube('Left'), 'Right':SpellCube('Right')}
+    flying_cubes  = []   # 已拋出的方塊，獨立飛行
+    trackers      = {'Left':VelTracker(), 'Right':VelTracker()}
     ps      = ParticleSystem()
 
     DISPLAY_W  = 1280
@@ -481,8 +483,9 @@ def main():
             for lms in hands.values():
                 draw_hand(frame,lms)
 
-            # 更新 + 繪製方塊
-            for label,cube in cubes.items():
+            # 更新手部綁定的方塊
+            for label in list(active_cubes.keys()):
+                cube = active_cubes[label]
                 if label in hands:
                     lms=hands[label]
                     px,py=palm_center(lms)
@@ -494,6 +497,19 @@ def main():
                 else:
                     cube.update(cube.x,cube.y,False,False,0,(0,0),ps)
                     cube.draw(frame,None,None)
+                # 方塊剛拋出 → 移交給 flying_cubes，立刻生成新的
+                if cube.state=='flying':
+                    flying_cubes.append(cube)
+                    active_cubes[label]=SpellCube(label)
+
+            # 更新飛行中的方塊（獨立物理，不跟手）
+            still_flying=[]
+            for fc in flying_cubes:
+                fc.update(fc.x,fc.y,False,False,0,(0,0),ps)
+                fc.draw(frame,None,None)
+                if fc.state!='idle':
+                    still_flying.append(fc)
+            flying_cubes=still_flying
 
             # 粒子（加法混合）
             ps.update()
@@ -515,7 +531,8 @@ def main():
             now=time.time()
             fps=1.0/max(now-prev_time,1e-6); prev_time=now
             state_zh={'conjuring':'召喚中','held':'持有中','flying':'飛行中','idle':''}
-            state_parts=[state_zh[c.state] for c in cubes.values() if c.state!='idle']
+            all_cubes=list(active_cubes.values())+flying_cubes
+            state_parts=[state_zh[c.state] for c in all_cubes if c.state!='idle']
             status=' | '.join(state_parts) if state_parts else '張開手掌召喚魔法方塊'
             hud=f" ✦ {status}  手：{len(hands)}  FPS：{fps:.0f} "
             display=put_cjk(display,hud,(10,10),color=(200,140,255))
