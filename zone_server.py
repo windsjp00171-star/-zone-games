@@ -74,6 +74,7 @@ class GameEngine:
             'state':      self.state,
             'q_idx':      self.q_idx,
             'total_q':    len(self.questions),
+            'questions':  self.questions,
             'question':   q,
             'countdown':  self.countdown,
             'counts':     self.counts,

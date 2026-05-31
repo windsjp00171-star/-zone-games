@@ -126,7 +126,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
 
 <!-- 左：題目管理 -->
 <div id="q-panel">
-  <h2>📋 題目管理</h2>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+    <h2 style="margin:0;font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">📋 題目管理</h2>
+    <button class="btn btn-sm btn-edit" onclick="exportQuestions()" style="margin-left:auto" title="匯出題組為 JSON 檔">💾 匯出</button>
+    <label class="btn btn-sm btn-edit" style="cursor:pointer" title="從 JSON 檔匯入題組">📂 匯入<input type="file" accept=".json" style="display:none" onchange="importQuestions(this)"></label>
+  </div>
 
   <div id="add-form">
     <h3>＋ 新增題目</h3>
@@ -379,6 +383,57 @@ function deleteQ(idx){ send({cmd:'del_q',idx}); }
 
 function confirmReset(){
   if(confirm('確定要重置所有題目和分數嗎？')) send({cmd:'reset'});
+}
+
+function exportQuestions(){
+  const qs = state.questions || [];
+  if(!qs.length){ alert('目前沒有題目可以匯出'); return; }
+  const data = {
+    event_title: state.config?.event_title || '區域大挑戰',
+    zone_names:  state.config?.zone_names  || {},
+    questions:   qs,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const date = new Date().toLocaleDateString('zh-TW').replace(/\//g,'-');
+  a.download = `zone-quiz-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importQuestions(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const raw = JSON.parse(e.target.result);
+      const qs = Array.isArray(raw) ? raw : (raw.questions || []);
+      if(!qs.length){ alert('❌ 檔案中沒有找到題目'); return; }
+      // 匯入活動設定
+      if(raw.event_title || raw.zone_names){
+        send({cmd:'set_config', config:{
+          event_title: raw.event_title,
+          zone_names:  raw.zone_names,
+        }});
+      }
+      // 逐題匯入
+      for(const q of qs){
+        send({cmd:'add_q',
+          text:    q.text    || '（未填題目）',
+          options: q.options || {A:'',B:'',C:'',D:''},
+          answer:  q.answer  || 'A',
+          time:    q.time    || 20,
+        });
+      }
+      alert(`✅ 成功匯入 ${qs.length} 題`);
+    } catch(err){
+      alert('❌ 匯入失敗：請確認是正確的 JSON 格式');
+    }
+    input.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
 }
 
 connect();

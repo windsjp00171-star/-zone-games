@@ -228,6 +228,36 @@ body{
 </div>
 
 <script>
+/* ── 音效（Web Audio API）────────────────────────────────── */
+const _ac = new (window.AudioContext || window.webkitAudioContext)();
+// 解除瀏覽器自動暫停：任意互動後恢復
+document.addEventListener('click', ()=>_ac.resume(), {once:true});
+document.addEventListener('keydown', ()=>_ac.resume(), {once:true});
+
+function _beep(freq, dur, type='sine', vol=0.3, delay=0){
+  _ac.resume();
+  const o=_ac.createOscillator(), g=_ac.createGain();
+  o.connect(g); g.connect(_ac.destination);
+  o.type=type; o.frequency.value=freq;
+  const t=_ac.currentTime+delay;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  o.start(t); o.stop(t+dur+0.01);
+}
+function sfxTick(urgent){ _beep(urgent?960:540, 0.07, 'sine', urgent?0.55:0.28); }
+function sfxReveal(){
+  // 上升琶音 + 小鑼聲
+  [[523,.18],[659,.18],[784,.18],[1047,.35]].forEach(([f,d],i)=>_beep(f,d,'sine',.5,i*.13));
+  _beep(2200,.08,'triangle',.18,.52);
+}
+function sfxBoard(){
+  // 勝利小號
+  const seq=[[523,.12],[523,.12],[523,.12],[659,.22],[523,.18],[659,.14],[784,.35]];
+  let t=0; seq.forEach(([f,d])=>{_beep(f,d,'triangle',.6,t);t+=d+0.03;});
+}
+
+let _prevCd=0;
+
 /* ── 星星 ────────────────────────────────────────────────── */
 (()=>{
   const c=document.getElementById('stars'),ctx=c.getContext('2d'),stars=[];
@@ -335,8 +365,16 @@ function render(s){
   document.getElementById('subtitle').textContent=subs[st]||'';
 
   if(st!==curState){
-    curState=st;
+    const prev=curState; curState=st;
     showView({'lobby':'lobby','question':'q','reveal':'reveal','board':'board'}[st]||'lobby');
+    if(st==='reveal') sfxReveal();
+    else if(st==='board') sfxBoard();
+  }
+
+  if(st==='question'){
+    const cd=s.countdown??0;
+    if(cd>0 && cd!==_prevCd) sfxTick(cd<=5);
+    _prevCd=cd;
   }
 
   if(st==='lobby')   renderLobby(s);
