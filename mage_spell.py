@@ -366,7 +366,7 @@ class SpellCube:
             if spd > THROW_THRESH:
                 vx,vy = vel_xy
                 charge_ratio = self.charge / self.charge_max
-                base_mult = 18 if gesture == 'point' else 14
+                base_mult = 11 if gesture == 'point' else 14
                 mult = base_mult * (1 + charge_ratio * 1.8)  # 充能最多 2.8x
                 self.vx = vx*mult; self.vy = vy*mult
                 self.state='flying'; self.fly_frames=0
@@ -607,11 +607,8 @@ def main():
                     px,py    = palm_center(lms)
                     tip_x    = lms[8].x; tip_y = lms[8].y   # 食指尖
                     gesture  = detect_gesture(lms)
-                    # 速度追蹤：比1用指尖速度，其他用掌心
-                    if gesture == 'point':
-                        trackers[label].push(tip_x, tip_y)
-                    else:
-                        trackers[label].push(px, py)
+                    # 速度追蹤一律用掌心（指尖位移比掌心大，容易誤觸拋出）
+                    trackers[label].push(px, py)
                     spd = trackers[label].speed()
                     vel = trackers[label].vel()
                     cube.update(px,py,tip_x,tip_y,True,gesture,spd,vel,ps,
