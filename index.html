@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎮 區域大挑戰</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+/* ── 基礎重設 ──────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --a:#FF6B6B;  --a2:#ee3e3e;
+  --b:#51CF66;  --b2:#2f9e44;
+  --c:#339AF0;  --c2:#1971c2;
+  --d:#FCC419;  --d2:#e67700;
+}
+
+body{
+  font-family:'Fredoka One',cursive;
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  background:radial-gradient(ellipse at top,#16213e,#0a0a1a);
+  overflow:hidden;
+  user-select:none;
+}
+
+/* ── 星星背景 ─────────────────────────────────────────────────── */
+#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+canvas{position:absolute;inset:0}
+
+/* ── 標題 ────────────────────────────────────────────────────── */
+#header{
+  position:relative;z-index:1;
+  padding:22px 0 10px;text-align:center;width:100%;
+}
+#title{
+  font-size:clamp(2rem,5vw,3.2rem);color:#fff;
+  text-shadow:3px 3px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
+  letter-spacing:3px;
+}
+#subtitle{
+  font-family:'Nunito',sans-serif;font-weight:800;
+  font-size:clamp(.85rem,2vw,1.05rem);
+  color:#adb5bd;margin-top:6px;letter-spacing:1px;
+}
+
+/* ── 區域 Grid ───────────────────────────────────────────────── */
+#grid{
+  position:relative;z-index:1;
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:clamp(12px,2vw,22px);
+  padding:0 clamp(12px,3vw,30px);
+  width:min(960px,98vw);flex:1;align-content:center;
+}
+
+.zone-card{
+  border-radius:28px;
+  padding:clamp(18px,3vw,36px) 16px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  position:relative;overflow:hidden;
+  border:5px solid rgba(0,0,0,.3);
+  box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 28px rgba(0,0,0,.45);
+  transition:transform .12s;
+  min-height:clamp(160px,28vh,260px);
+  animation:float 4s ease-in-out infinite;
+}
+
+#zone-A{background:linear-gradient(145deg,var(--a),var(--a2));animation-delay:0s}
+#zone-B{background:linear-gradient(145deg,var(--b),var(--b2));animation-delay:-.9s}
+#zone-C{background:linear-gradient(145deg,var(--c),var(--c2));animation-delay:-1.8s}
+#zone-D{background:linear-gradient(145deg,var(--d),var(--d2));animation-delay:-2.7s}
+
+@keyframes float{
+  0%,100%{transform:translateY(0)}
+  50%     {transform:translateY(-6px)}
+}
+
+/* 卡片內光澤 */
+.zone-card::before{
+  content:'';position:absolute;inset:0;border-radius:24px;
+  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);
+  pointer-events:none;
+}
+
+.zone-emoji{font-size:clamp(2rem,5vw,3rem);line-height:1;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3))}
+
+.zone-letter{
+  font-size:clamp(2.2rem,6vw,4rem);color:rgba(255,255,255,.9);
+  text-shadow:3px 3px 0 rgba(0,0,0,.3);line-height:1;
+}
+
+.zone-count{
+  font-size:clamp(4rem,11vw,7.5rem);color:#fff;
+  text-shadow:4px 4px 0 rgba(0,0,0,.4);line-height:1;
+  will-change:transform;
+}
+
+.zone-count.bump{animation:bump .38s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes bump{0%{transform:scale(1)}50%{transform:scale(1.38)}100%{transform:scale(1)}}
+
+.zone-card.pop{animation:pop .35s ease-out,float 4s ease-in-out infinite}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06)}70%{transform:scale(.97)}100%{transform:scale(1)}}
+
+.zone-tag{
+  font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(.85rem,2vw,1.1rem);color:rgba(255,255,255,.9);
+  background:rgba(0,0,0,.22);padding:4px 16px;border-radius:999px;
+  letter-spacing:.5px;
+}
+
+/* ── 狀態列 ──────────────────────────────────────────────────── */
+#statusbar{
+  position:relative;z-index:1;
+  display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;
+  padding:10px 22px;margin:14px 0;
+  background:rgba(0,0,0,.4);border-radius:999px;
+  font-family:'Nunito',sans-serif;font-weight:800;
+  font-size:clamp(.8rem,2vw,.95rem);color:#ced4da;
+}
+
+#dot{width:12px;height:12px;border-radius:50%;background:#868e96;transition:background .3s,box-shadow .3s;flex-shrink:0}
+#dot.online {background:#51CF66;box-shadow:0 0 10px #51CF66}
+#dot.offline{background:#ff6b6b}
+
+.badge{background:rgba(255,255,255,.1);padding:3px 14px;border-radius:999px}
+
+/* ── 慶祝粒子（純 CSS 彩帶）─────────────────────────────────── */
+.confetti{
+  position:fixed;top:-10px;pointer-events:none;z-index:99;
+  width:10px;height:24px;border-radius:3px;opacity:0;
+  animation:fall 2s ease-in forwards;
+}
+@keyframes fall{
+  0%  {opacity:1;transform:translateY(0) rotate(0deg)}
+  100%{opacity:0;transform:translateY(110vh) rotate(720deg)}
+}
+</style>
+</head>
+<body>
+
+<!-- 星星 canvas -->
+<canvas id="stars"></canvas>
+
+<div id="header">
+  <div id="title">🎮 區域大挑戰</div>
+  <div id="subtitle">站到指定區域 &mdash; Zone Challenge!</div>
+</div>
+
+<div id="grid">
+  <div class="zone-card" id="zone-A">
+    <div class="zone-emoji">🔴</div>
+    <div class="zone-letter">A</div>
+    <div class="zone-count" id="count-A">0</div>
+    <div class="zone-tag">紅區</div>
+  </div>
+  <div class="zone-card" id="zone-B">
+    <div class="zone-emoji">🟢</div>
+    <div class="zone-letter">B</div>
+    <div class="zone-count" id="count-B">0</div>
+    <div class="zone-tag">綠區</div>
+  </div>
+  <div class="zone-card" id="zone-C">
+    <div class="zone-emoji">🔵</div>
+    <div class="zone-letter">C</div>
+    <div class="zone-count" id="count-C">0</div>
+    <div class="zone-tag">藍區</div>
+  </div>
+  <div class="zone-card" id="zone-D">
+    <div class="zone-emoji">🟡</div>
+    <div class="zone-letter">D</div>
+    <div class="zone-count" id="count-D">0</div>
+    <div class="zone-tag">黃區</div>
+  </div>
+</div>
+
+<div id="statusbar">
+  <div id="dot"></div>
+  <span id="conn-label">連接中…</span>
+  <span class="badge" id="total-badge">總計 0 人</span>
+  <span class="badge" id="fps-badge">FPS —</span>
+  <span class="badge" id="mode-badge">—</span>
+</div>
+
+<script>
+/* ── 星星背景 ─────────────────────────────────────────────── */
+(function(){
+  const c=document.getElementById('stars');
+  const ctx=c.getContext('2d');
+  const stars=[];
+  function resize(){c.width=innerWidth;c.height=innerHeight}
+  resize(); window.addEventListener('resize',resize);
+  for(let i=0;i<160;i++){
+    stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+.3,a:Math.random()*2*Math.PI,s:Math.random()*.015+.005});
+  }
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{
+      s.a+=s.s;
+      const t=(Math.sin(s.a)+1)/2;
+      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${.25+t*.6})`;ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ── 彩帶噴射 ─────────────────────────────────────────────── */
+const COLORS=['#FF6B6B','#51CF66','#339AF0','#FCC419','#f06292','#a78bfa'];
+function burst(count){
+  for(let i=0;i<count;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.cssText=`
+      left:${20+Math.random()*60}%;
+      background:${COLORS[Math.random()*COLORS.length|0]};
+      animation-duration:${1.5+Math.random()}s;
+      animation-delay:${Math.random()*.3}s;
+      width:${8+Math.random()*10}px;
+      height:${14+Math.random()*18}px;
+    `;
+    document.body.appendChild(el);
+    el.addEventListener('animationend',()=>el.remove());
+  }
+}
+
+/* ── 區域狀態 ─────────────────────────────────────────────── */
+const prev={A:0,B:0,C:0,D:0};
+
+function updateZone(zone,newCount){
+  const old=prev[zone];
+  prev[zone]=newCount;
+  const numEl=document.getElementById(`count-${zone}`);
+  const card =document.getElementById(`zone-${zone}`);
+  numEl.textContent=newCount;
+
+  if(newCount!==old){
+    numEl.classList.remove('bump');
+    void numEl.offsetWidth;
+    numEl.classList.add('bump');
+    numEl.addEventListener('animationend',()=>numEl.classList.remove('bump'),{once:true});
+  }
+  if(newCount>0&&old===0){
+    card.classList.remove('pop');
+    void card.offsetWidth;
+    card.classList.add('pop');
+    burst(18);
+    card.addEventListener('animationend',()=>card.classList.remove('pop'),{once:true});
+  }
+}
+
+/* ── WebSocket ────────────────────────────────────────────── */
+const dot      =document.getElementById('dot');
+const connLabel=document.getElementById('conn-label');
+const totalBdg =document.getElementById('total-badge');
+const fpsBdg   =document.getElementById('fps-badge');
+const modeBdg  =document.getElementById('mode-badge');
+
+function connect(){
+  const ws=new WebSocket('ws://localhost:8765');
+
+  ws.onopen=()=>{
+    dot.className='online';
+    connLabel.textContent='已連接 ✓';
+  };
+
+  ws.onmessage=(e)=>{
+    const d=JSON.parse(e.data);
+    Object.entries(d.counts).forEach(([z,c])=>updateZone(z,c));
+    totalBdg.textContent=`👥 ${d.total??0} 人`;
+    fpsBdg.textContent  =`⚡ ${d.fps} fps`;
+    modeBdg.textContent =d.mode==='demo'?'🎬 DEMO':'📷 LIVE';
+  };
+
+  ws.onclose=()=>{
+    dot.className='offline';
+    connLabel.textContent='已斷線，重連中…';
+    setTimeout(connect,3000);
+  };
+  ws.onerror=()=>ws.close();
+}
+connect();
+</script>
+</body>
+</html>
