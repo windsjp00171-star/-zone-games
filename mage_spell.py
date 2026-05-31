@@ -798,6 +798,7 @@ def main():
 
     DISPLAY_W  = 1280
     fullscreen = False
+    zoom       = 1.0    # 1.0 = 全視野，>1 = 放大
     prev_time  = time.time()
     frame_ts   = 0
     vignette   = None   # 預計算暈影遮罩
@@ -810,6 +811,14 @@ def main():
             ret,frame=cap.read()
             if not ret: break
             frame=cv2.flip(frame,1)
+
+            # 縮放：裁中央再放大回全框
+            if zoom > 1.01:
+                fh0,fw0=frame.shape[:2]
+                zh=int(fh0/zoom); zw=int(fw0/zoom)
+                y0=(fh0-zh)//2; x0=(fw0-zw)//2
+                frame=cv2.resize(frame[y0:y0+zh,x0:x0+zw],(fw0,fh0),
+                                 interpolation=cv2.INTER_LINEAR)
 
             rgb     =cv2.cvtColor(frame,cv2.COLOR_BGR2RGB)
             mp_img  =mp.Image(image_format=mp.ImageFormat.SRGB,data=rgb)
@@ -954,7 +963,8 @@ def main():
             all_cubes=list(active_cubes.values())+flying_cubes
             state_parts=[state_zh[c.state] for c in all_cubes if c.state!='idle']
             status=' | '.join(state_parts) if state_parts else '張開手掌召喚魔法方塊'
-            hud=f" ✦ {status}  手：{len(hands)}  FPS：{fps:.0f} "
+            zoom_hint = f"  縮放：{zoom:.1f}×" if zoom>1.01 else ""
+            hud=f" ✦ {status}  手：{len(hands)}  FPS：{fps:.0f}{zoom_hint} "
             display=put_cjk(display,hud,(10,10),color=(200,140,255))
 
             # 手勢導引覆蓋層
@@ -969,6 +979,8 @@ def main():
                 fullscreen=not fullscreen
                 cv2.setWindowProperty('Mage Spell',cv2.WND_PROP_FULLSCREEN,
                     cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL)
+            elif key==ord('z'): zoom=min(round(zoom+0.1,1),3.0); vignette=None
+            elif key==ord('x'): zoom=max(round(zoom-0.1,1),1.0); vignette=None
             if cv2.getWindowProperty('Mage Spell',cv2.WND_PROP_VISIBLE)<1: break
 
     cap.release()

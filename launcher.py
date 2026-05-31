@@ -129,20 +129,21 @@ def main():
         min_tracking_confidence=0.5,
     )
 
-    cap = open_camera()
-    if cap is None:
-        print("找不到相機"); sys.exit(1)
+    while True:   # ← 外層：遊戲結束後自動回選單
+        cap = open_camera()
+        if cap is None:
+            print("找不到相機"); sys.exit(1)
 
-    frame_ts   = 0
-    hover_idx  = -1
-    hover_t    = 0.0
-    launched   = False
-    anim_t     = 0.0
+        frame_ts      = 0
+        hover_idx     = -1
+        hover_t       = 0.0
+        anim_t        = 0.0
+        script_to_run = None
 
-    cv2.namedWindow('Zone Games', cv2.WINDOW_AUTOSIZE)
+        cv2.namedWindow('Zone Games', cv2.WINDOW_AUTOSIZE)
 
-    with vision.HandLandmarker.create_from_options(options) as detector:
-        while True:
+        with vision.HandLandmarker.create_from_options(options) as detector:
+          while True:
             ret, frame = cap.read()
             if not ret: break
             frame = cv2.flip(frame, 1)
@@ -240,23 +241,29 @@ def main():
             cv2.imshow('Zone Games', canvas)
 
             # 觸發啟動
-            if hover_idx >= 0 and hover_t >= HOLD_SECS and not launched:
-                launched = True
+            if hover_idx >= 0 and hover_t >= HOLD_SECS:
+                script_to_run = GAMES[hover_idx]['script']
                 cap.release()
                 cv2.destroyAllWindows()
-                script = GAMES[hover_idx]['script']
-                print(f"啟動：{script}")
-                subprocess.run([sys.executable, script])
-                break
+                break   # 跳出內層，去執行遊戲
 
             key = cv2.waitKey(1) & 0xFF
-            if key in (ord('q'), 27): break
+            if key in (ord('q'), 27):
+                cap.release(); cv2.destroyAllWindows(); return
             if key == ord('1'): hover_idx=0; hover_t=HOLD_SECS
             if key == ord('2'): hover_idx=1; hover_t=HOLD_SECS
-            if cv2.getWindowProperty('Zone Games', cv2.WND_PROP_VISIBLE) < 1: break
+            if cv2.getWindowProperty('Zone Games', cv2.WND_PROP_VISIBLE) < 1:
+                cap.release(); cv2.destroyAllWindows(); return
 
-    cap.release()
-    cv2.destroyAllWindows()
+        cap.release()
+        cv2.destroyAllWindows()
+
+        if script_to_run:
+            print(f"啟動：{script_to_run}")
+            subprocess.run([sys.executable, script_to_run])
+            # 遊戲結束 → 外層 while True 繼續 → 自動回選單
+        else:
+            return
 
 if __name__ == '__main__':
     main()
