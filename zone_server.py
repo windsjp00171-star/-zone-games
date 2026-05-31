@@ -61,6 +61,10 @@ class GameEngine:
         self.scores      = {z: 0 for z in ZONES}   # 累計分數
         self.round_info  = {}         # 每題結果
         self._ticker     = None       # asyncio Task
+        self.config      = {
+            'event_title': '區域大挑戰',
+            'zone_names':  {'A': '紅區', 'B': '綠區', 'C': '藍區', 'D': '黃區'},
+        }
 
     # ── 快照（廣播給所有 client）──────────────────────────────────────────────
 
@@ -75,6 +79,7 @@ class GameEngine:
             'counts':     self.counts,
             'scores':     self.scores,
             'round_info': self.round_info,
+            'config':     self.config,
         }
 
     # ── 處理主持人指令 ────────────────────────────────────────────────────────
@@ -141,7 +146,16 @@ class GameEngine:
 
         elif cmd == 'reset':
             if self._ticker: self._ticker.cancel()
+            cfg = self.config
             self.__init__()
+            self.config = cfg
+
+        elif cmd == 'set_config':
+            cfg = data.get('config', {})
+            if 'event_title' in cfg:
+                self.config['event_title'] = str(cfg['event_title'])
+            if 'zone_names' in cfg:
+                self.config['zone_names'].update(cfg['zone_names'])
 
         elif cmd == 'set_time':
             self.DEFAULT_TIME = int(data.get('time', 20))

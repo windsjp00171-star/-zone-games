@@ -242,8 +242,26 @@ function burst(n){for(let i=0;i<n;i++){const e=document.createElement('div');e.c
 
 /* ── 狀態 ────────────────────────────────────────────────── */
 let prev={A:0,B:0,C:0,D:0}, curState='', qTimeLimit=20;
-const ZONE_N={A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
+let ZONE_N={A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
 const ZONE_C={A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
+
+function applyConfigDisplay(cfg){
+  if(!cfg) return;
+  if(cfg.event_title)
+    document.getElementById('title').textContent = '🎮 ' + cfg.event_title;
+  const zn = cfg.zone_names || {};
+  Object.assign(ZONE_N, zn);
+  // 大廳區域標籤
+  for(const z of ['A','B','C','D']){
+    const tag = document.querySelector(`#zone-${z} .zone-tag`);
+    if(tag) tag.textContent = ZONE_N[z];
+  }
+  // 揭曉區域標籤
+  for(const z of ['A','B','C','D']){
+    const tag = document.querySelector(`#rv-${z} .rv-tag`);
+    if(tag) tag.textContent = ZONE_N[z];
+  }
+}
 
 function showView(name){
   ['lobby','q','reveal','board'].forEach(v=>{
@@ -308,6 +326,9 @@ function renderBoard(s){
 
 function render(s){
   const st=s.state||'lobby';
+
+  // 活動客製化
+  if(s.config) applyConfigDisplay(s.config);
 
   // 標題副標
   const subs={lobby:'站到你的區域！',question:`第 ${(s.q_idx??0)+1} 題 / 共 ${s.total_q||0} 題`,reveal:'答案揭曉！',board:'遊戲結束 🎉'};

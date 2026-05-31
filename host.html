@@ -202,14 +202,58 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
            onchange="send({cmd:'set_time',time:+this.value})">
     <span>秒</span>
   </div>
+
+  <!-- 活動設定 -->
+  <div style="background:var(--bg);border-radius:12px;padding:14px">
+    <h3 style="font-size:.85rem;color:var(--muted);margin-bottom:10px">⚙️ 活動客製化</h3>
+    <label>活動名稱</label>
+    <input id="cfg-title" placeholder="區域大挑戰">
+    <div class="opts-grid" style="margin-top:10px">
+      <div class="opt-row"><span class="opt-label A">A</span><input id="cfg-zA" placeholder="紅區"></div>
+      <div class="opt-row"><span class="opt-label B">B</span><input id="cfg-zB" placeholder="綠區"></div>
+      <div class="opt-row"><span class="opt-label C">C</span><input id="cfg-zC" placeholder="藍區"></div>
+      <div class="opt-row"><span class="opt-label D">D</span><input id="cfg-zD" placeholder="黃區"></div>
+    </div>
+    <button class="btn btn-add" style="margin-top:12px" onclick="applyConfig()">✅ 套用設定</button>
+  </div>
 </div>
 
 </main>
 
 <script>
 let ws, state = {};
-const ZONE_NAMES = {A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
+let ZONE_NAMES = {A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
 const ZONE_COLORS = {A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
+
+function applyConfig(){
+  const zn = {
+    A: document.getElementById('cfg-zA').value.trim() || '紅區',
+    B: document.getElementById('cfg-zB').value.trim() || '綠區',
+    C: document.getElementById('cfg-zC').value.trim() || '藍區',
+    D: document.getElementById('cfg-zD').value.trim() || '黃區',
+  };
+  send({cmd:'set_config', config:{
+    event_title: document.getElementById('cfg-title').value.trim() || '區域大挑戰',
+    zone_names: zn,
+  }});
+}
+
+function syncConfigInputs(cfg){
+  const et = cfg.event_title || '';
+  const zn = cfg.zone_names  || {};
+  const titleEl = document.getElementById('cfg-title');
+  if(!titleEl.matches(':focus')) titleEl.value = et;
+  for(const z of ['A','B','C','D']){
+    const el = document.getElementById(`cfg-z${z}`);
+    if(!el.matches(':focus')) el.value = zn[z] || '';
+  }
+  // 更新 ZONE_NAMES 與答案下拉選單
+  Object.assign(ZONE_NAMES, zn);
+  for(const z of ['A','B','C','D']){
+    const opt = document.querySelector(`#f-ans option[value="${z}"]`);
+    if(opt) opt.textContent = `${z}（${ZONE_NAMES[z]}）`;
+  }
+}
 
 /* ── WebSocket ──────────────────────────────────────────────── */
 function connect(){
@@ -231,6 +275,9 @@ function send(obj){ if(ws && ws.readyState===1) ws.send(JSON.stringify(obj)); }
 /* ── 渲染 ──────────────────────────────────────────────────── */
 function render(){
   const s = state;
+
+  // 活動設定同步
+  if(s.config) syncConfigInputs(s.config);
 
   // 即時人數
   for(const z of ['A','B','C','D']){
