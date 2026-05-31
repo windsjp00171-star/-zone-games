@@ -613,7 +613,7 @@ def main():
             display = put_cjk(display, badge_txt, (12, 10), _FONT_HUD, (230, 235, 245))
 
             # 底部面板
-            ui.draw(display, obj.mode)
+            display = ui.draw(display, obj.mode)
 
             cv2.imshow('Morph Ball', display)
             key = cv2.waitKey(1) & 0xFF
