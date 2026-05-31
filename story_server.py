@@ -63,22 +63,32 @@ def get_zone(x, y):
 # ══════════════════════════════════════════════════════════════
 #  故事內容 — 只改這裡即可換故事，引擎不需修改
 #
-#  trigger 種類：
-#    count_gte  → 偵測人數 >= value
-#    spread     → 人分布在 zones 個以上的區
-#    all_zones  → 四個區都有人
-#    auto       → seconds 秒後自動推進
-#    none       → 只能手動推進
+#  每個場景欄位：
+#    id        → 場景識別碼（英文，不重複即可）
+#    chapter   → 顯示在畫面上方的標題
+#    lines     → 旁白文字，一次顯示一行（陣列）
+#    bg        → 無圖時的背景色（十六進位，例如 '#0d0d2b'）
+#    bg_image  → 背景圖路徑或 URL（留空字串 '' 表示不用圖）
+#                本機圖片放在本資料夾，填檔名即可：'scene1.jpg'
+#                AI 生成圖直接貼 URL 也可以
+#    effect    → 粒子特效：stars / embers / golden_ray / bread_rain / golden_bloom
+#    trigger   → 自動推進條件：
+#                  count_gte  偵測人數 >= value
+#                  spread     人分布在 zones 個以上的區
+#                  all_zones  四個區都有人
+#                  auto       seconds 秒後自動推進
+#                  none       只能手動推進（主持人按下一章）
 # ══════════════════════════════════════════════════════════════
 
 STORY = [
     {
-        'id':      'gather',
-        'chapter': '第一章  ·  聚集',
-        'lines':   ['曠野的夕陽正緩緩落下……', '人群從四面八方湧來，', '跟隨那位說話有權柄的人。'],
-        'bg':      '#0d0d2b',
-        'effect':  'stars',
-        'trigger': {'kind': 'count_gte', 'value': 1},
+        'id':       'gather',
+        'chapter':  '第一章  ·  聚集',
+        'lines':    ['曠野的夕陽正緩緩落下……', '人群從四面八方湧來，', '跟隨那位說話有權柄的人。'],
+        'bg':       '#0d0d2b',
+        'bg_image': '',          # 填圖片路徑，例如 'scene1.jpg' 或 AI 生成圖的 URL
+        'effect':   'stars',
+        'trigger':  {'kind': 'count_gte', 'value': 1},
     },
     {
         'id':      'hunger',

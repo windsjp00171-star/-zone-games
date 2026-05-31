@@ -12,11 +12,21 @@ body{background:#000;overflow:hidden;width:100vw;height:100vh;
 #scene-bg{
   position:fixed;inset:0;
   transition:background-color 4s ease;
+  background-size:cover;background-position:center;background-repeat:no-repeat;
   z-index:0}
+
+/* 有背景圖時加一層半透明黑，讓文字可讀 */
+#img-dim{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,0);
+  transition:background 2.5s ease;
+  pointer-events:none;z-index:2}
+#img-dim.on{background:rgba(0,0,0,0.48)}
 
 canvas#fx{
   position:fixed;inset:0;
-  pointer-events:none;z-index:1}
+  pointer-events:none;z-index:3;
+  transition:opacity 2s ease}
 
 #overlay{
   position:fixed;inset:0;
@@ -67,6 +77,7 @@ canvas#fx{
 </head>
 <body>
 <div id="scene-bg"></div>
+<div id="img-dim"></div>
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
 <div id="chapter-title"></div>
@@ -240,6 +251,7 @@ function drawParticles() {
 
 // ── Scene Logic ───────────────────────────────────────────
 const bgEl      = document.getElementById('scene-bg');
+const dimEl     = document.getElementById('img-dim');
 const overlayEl = document.getElementById('overlay');
 const chapterEl = document.getElementById('chapter-title');
 const lineEl    = document.getElementById('narration-line');
@@ -260,6 +272,15 @@ function applyScene(scene) {
 
 function _loadScene(scene) {
   bgEl.style.backgroundColor = scene.bg || '#000';
+  if (scene.bg_image) {
+    bgEl.style.backgroundImage = `url('${scene.bg_image}')`;
+    dimEl.classList.add('on');
+    canvas.style.opacity = '0.45';
+  } else {
+    bgEl.style.backgroundImage = 'none';
+    dimEl.classList.remove('on');
+    canvas.style.opacity = '1';
+  }
   initEffect(scene.effect || '');
   chapterEl.classList.remove('show');
   setTimeout(() => {
