@@ -196,6 +196,10 @@ def palm_facing_up(lms, handedness='Right'):
     ny_norm = ny / mag
     return (ny_norm < -0.25) if handedness == 'Right' else (ny_norm > 0.25)
 
+def palm_facing_outward(lms):
+    """掌心大致朝向鏡頭（推出/防禦姿勢）"""
+    return (lms[0].z - lms[9].z) > 0.05
+
 def draw_hand(frame, lms):
     h,w = frame.shape[:2]
     pts = [(int(l.x*w),int(l.y*h)) for l in lms]
@@ -217,6 +221,226 @@ class VelTracker:
         n = min(4,len(self.buf))
         return ((self.buf[-1][0]-self.buf[-n][0])/(n-1),
                 (self.buf[-1][1]-self.buf[-n][1])/(n-1))
+
+
+class MagicCircle:
+    """雙手張開時，兩手之間出現奇異博士風旋轉魔法陣"""
+    APPEAR_FRAMES = 45
+
+    def __init__(self):
+        self.progress = 0.0
+        self.cx = self.cy = 0.5
+        self.radius = 0.15
+        self._angles = [0.0, 0.0, 0.0, 0.0]
+        self._speeds = [0.022, -0.016, 0.011, -0.007]
+
+    def update(self, hands):
+        both_open = (
+            len(hands) >= 2 and
+            all(detect_gesture(lms) == 'open' for lms in hands.values())
+        )
+        if both_open:
+            centers = [palm_center(lms) for lms in hands.values()]
+            self.cx = sum(c[0] for c in centers) / 2
+            self.cy = sum(c[1] for c in centers) / 2
+            dx = centers[0][0] - centers[1][0]
+            dy = centers[0][1] - centers[1][1]
+            dist = math.hypot(dx, dy)
+            self.radius = min(0.28, max(0.08, dist * 0.44))
+            self.progress = min(1.0, self.progress + 1/self.APPEAR_FRAMES)
+        else:
+            self.progress = max(0.0, self.progress - 1.5/self.APPEAR_FRAMES)
+        for i in range(4):
+            self._angles[i] += self._speeds[i]
+
+    def draw(self, frame):
+        if self.progress < 0.01: return
+        h, w = frame.shape[:2]
+        cx = int(self.cx * w)
+        cy = int(self.cy * h)
+        R  = int(self.radius * min(w, h))
+        p  = self.progress
+        layer = np.zeros_like(frame)
+        GOLD  = (0, 215, 255)
+        GOLD2 = (20, 190, 240)
+        WHITE = (200, 235, 255)
+        # 最外圈 + 刻度
+        cv2.circle(layer, (cx, cy), R, GOLD, max(1, int(3*p)))
+        for i in range(24):
+            a = self._angles[0] + 2*math.pi*i/24
+            l = int((12 if i % 6 == 0 else 6) * p)
+            cv2.line(layer,
+                     (int(cx+math.cos(a)*R), int(cy+math.sin(a)*R)),
+                     (int(cx+math.cos(a)*(R-l)), int(cy+math.sin(a)*(R-l))),
+                     GOLD, max(1, int(2*p)))
+        # 第二圈（逆轉）+ 12顆光點
+        R2 = int(R*0.74)
+        cv2.circle(layer, (cx, cy), R2, GOLD2, max(1, int(2*p)))
+        for i in range(12):
+            a = self._angles[1] + 2*math.pi*i/12
+            cv2.circle(layer,
+                       (int(cx+math.cos(a)*R2), int(cy+math.sin(a)*R2)),
+                       max(2, int(4*p)), GOLD, -1)
+        # 兩個旋轉三角形（David星）
+        R3 = int(R*0.52)
+        for tri in range(2):
+            off = self._angles[2] + math.pi*tri
+            pts = np.array([
+                (int(cx+math.cos(off+2*math.pi*j/3)*R3),
+                 int(cy+math.sin(off+2*math.pi*j/3)*R3))
+                for j in range(3)], np.int32)
+            col = tuple(int(c*p) for c in (GOLD if tri == 0 else GOLD2))
+            cv2.polylines(layer, [pts], True, col, max(1, int(2*p)))
+        # 最內圈 + 輻射線
+        R4 = int(R*0.30)
+        cv2.circle(layer, (cx, cy), R4, WHITE, max(1, int(2*p)))
+        for i in range(8):
+            a = self._angles[3] + math.pi*i/4
+            cv2.line(layer,
+                     (int(cx+math.cos(a)*R4),     int(cy+math.sin(a)*R4)),
+                     (int(cx+math.cos(a)*int(R4*0.35)), int(cy+math.sin(a)*int(R4*0.35))),
+                     WHITE, 1)
+        # 中心點
+        cv2.circle(layer, (cx, cy), max(3, int(8*p)), WHITE, -1)
+        # 發光
+        blr = cv2.GaussianBlur(layer, (23, 23), 0)
+        frame[:] = cv2.add(frame, cv2.addWeighted(blr, 0.8*p, layer, 0.6*p, 0))
+
+
+class Portal:
+    """食指劃圈召喚傳送門光圈"""
+    def __init__(self, label):
+        self.label  = label
+        self.state  = 'idle'
+        self.cx = self.cy = 0.5
+        self.radius = 0.1
+        self.life   = 0
+        self.MAX_LIFE = 90
+        self._trail     = collections.deque(maxlen=60)
+        self._angle_acc = 0.0
+        self._last_a    = None
+        self._spin      = 0.0
+
+    def push_tip(self, tx, ty, gesture):
+        if gesture != 'point':
+            self._trail.clear(); self._angle_acc = 0.0; self._last_a = None
+            return
+        self._trail.append((tx, ty))
+        if len(self._trail) < 8: return
+        pts = list(self._trail)
+        mcx = sum(p[0] for p in pts) / len(pts)
+        mcy = sum(p[1] for p in pts) / len(pts)
+        cur = math.atan2(ty-mcy, tx-mcx)
+        if self._last_a is not None:
+            da = cur - self._last_a
+            if da >  math.pi: da -= 2*math.pi
+            if da < -math.pi: da += 2*math.pi
+            self._angle_acc += da
+        self._last_a = cur
+        if abs(self._angle_acc) > 1.6*math.pi and len(self._trail) > 25:
+            rad = sum(math.hypot(p[0]-mcx, p[1]-mcy) for p in pts) / len(pts)
+            if rad > 0.03 and self.state == 'idle':
+                self.cx = mcx; self.cy = mcy; self.radius = rad
+                self.state = 'active'; self.life = self.MAX_LIFE
+            self._trail.clear(); self._angle_acc = 0.0; self._last_a = None
+
+    def update(self, ps: ParticleSystem):
+        if self.state == 'idle': return
+        self.life -= 1
+        self._spin += 0.04
+        if self.life <= 0: self.state = 'idle'; return
+        t = random.uniform(0, 2*math.pi)
+        sx = self.cx + math.cos(t)*self.radius
+        sy = self.cy + math.sin(t)*self.radius
+        ps.add(sx, sy, random.uniform(-0.006,0.006),
+               random.uniform(-0.006,0.006),
+               random.randint(8, 18), (50,140,255), r=4)
+
+    def draw(self, frame):
+        if self.state == 'idle': return
+        h, w = frame.shape[:2]
+        cx = int(self.cx*w); cy = int(self.cy*h)
+        R  = int(self.radius*min(w, h))
+        t  = self.life / self.MAX_LIFE
+        ORANGE = (50, 150, 255); OB = (30, 200, 255)
+        layer = np.zeros_like(frame)
+        cv2.circle(layer, (cx,cy), R, OB, max(2, int(4*t)))
+        cv2.circle(layer, (cx,cy), R+4, ORANGE, max(1, int(2*t)))
+        cv2.circle(layer, (cx,cy), int(R*0.82),
+                   tuple(int(c*0.18*t) for c in ORANGE), -1)
+        for i in range(16):
+            a = self._spin + 2*math.pi*i/16
+            rx = int(cx+math.cos(a)*R); ry = int(cy+math.sin(a)*R)
+            cv2.circle(layer, (rx,ry), max(2, int(3*t)), OB, -1)
+        blr = cv2.GaussianBlur(layer, (25, 25), 0)
+        frame[:] = cv2.add(frame, cv2.addWeighted(blr, t, layer, 0.8, 0))
+
+
+class MagicShield:
+    """張手推出生成六角防護盾，可擋飛行方塊"""
+    APPEAR_FRAMES = 20
+
+    def __init__(self, label):
+        self.label     = label
+        self.progress  = 0.0
+        self.cx = self.cy = 0.5
+        self.size      = 0.085
+        self.hit_flash = 0
+
+    @property
+    def active(self):
+        return self.progress > 0.5
+
+    def update(self, lms, gesture):
+        if lms is not None and gesture == 'open' and palm_facing_outward(lms):
+            px, py = palm_center(lms)
+            self.cx = px; self.cy = py
+            self.progress = min(1.0, self.progress + 1/self.APPEAR_FRAMES)
+        else:
+            self.progress = max(0.0, self.progress - 1/self.APPEAR_FRAMES)
+        if self.hit_flash > 0: self.hit_flash -= 1
+
+    def check_block(self, cube, ps):
+        if not self.active: return False
+        if math.hypot(cube.x-self.cx, cube.y-self.cy) < self.size*1.3:
+            ps.burst(cube.x, cube.y, 55, cube.face_colors[0], speed=0.036, life=55)
+            for col in cube.face_colors[1::2]:
+                ps.burst(cube.x, cube.y, 18, col, speed=0.025, life=38)
+            ps.burst(cube.x, cube.y, 28, (200,235,255), speed=0.018, life=28)
+            self.hit_flash = 18; return True
+        return False
+
+    def draw(self, frame):
+        if self.progress < 0.01: return
+        h, w = frame.shape[:2]
+        cx = int(self.cx*w); cy = int(self.cy*h)
+        R = int(self.size*min(w,h)*self.progress)
+        if R < 5: return
+        p = self.progress
+        CYAN = (255, 210, 80)
+        if self.hit_flash > 0:
+            ff = self.hit_flash / 18
+            CYAN = tuple(min(255, int(c + 140*ff)) for c in CYAN)
+        layer = np.zeros_like(frame)
+        hex_pts = np.array([
+            (int(cx+math.cos(math.pi/6+math.pi*i/3)*R),
+             int(cy+math.sin(math.pi/6+math.pi*i/3)*R))
+            for i in range(6)], np.int32)
+        cv2.fillPoly(layer, [hex_pts], tuple(int(c*0.22*p) for c in CYAN))
+        cv2.polylines(layer, [hex_pts], True, CYAN, max(2, int(3*p)))
+        for sc in [0.65, 0.35]:
+            inner = np.array([
+                (int(cx+math.cos(math.pi/6+math.pi*i/3)*R*sc),
+                 int(cy+math.sin(math.pi/6+math.pi*i/3)*R*sc))
+                for i in range(6)], np.int32)
+            cv2.polylines(layer, [inner], True,
+                         tuple(int(c*0.55*p) for c in CYAN), 1)
+        for pt in hex_pts.tolist():
+            cv2.line(layer, (cx,cy), tuple(pt), tuple(int(c*0.35*p) for c in CYAN), 1)
+        cv2.circle(layer, (cx,cy), max(3, int(8*p)), CYAN, -1)
+        blr = cv2.GaussianBlur(layer, (15, 15), 0)
+        frame[:] = cv2.add(frame, cv2.addWeighted(blr, p*0.9, layer, 0.7, 0))
+
 
 # ── 魔法方塊物件 ──────────────────────────────────────────────────────────────
 
@@ -568,6 +792,9 @@ def main():
     trackers      = {'Left':VelTracker(), 'Right':VelTracker()}
     guide         = TutorialOverlay('法師魔法 — 手勢導引', MAGE_SPELL_CARDS)
     ps      = ParticleSystem()
+    magic_circle = MagicCircle()
+    portals      = {'Left': Portal('Left'), 'Right': Portal('Right')}
+    shields      = {'Left': MagicShield('Left'), 'Right': MagicShield('Right')}
 
     DISPLAY_W  = 1280
     fullscreen = False
@@ -614,9 +841,15 @@ def main():
                     cube.update(px,py,tip_x,tip_y,True,gesture,spd,vel,ps,
                                 handedness=label,lms=lms)
                     cube.draw(frame,px,py)
+                    # 護盾：持方塊時不啟動，避免衝突
+                    cube_busy = cube.state in ('conjuring', 'held')
+                    shields[label].update(lms if not cube_busy else None, gesture)
+                    # 傳送門：追蹤食指圓形軌跡
+                    portals[label].push_tip(tip_x, tip_y, gesture)
                 else:
                     cube.update(cube.x,cube.y,cube.x,cube.y,False,'fist',0,(0,0),ps)
                     cube.draw(frame,None,None)
+                    shields[label].update(None, 'fist')
                 # 方塊剛拋出 → 移交給 flying_cubes，立刻生成新的
                 if cube.state=='flying':
                     flying_cubes.append(cube)
@@ -631,27 +864,29 @@ def main():
                     still_flying.append(fc)
             flying_cubes=still_flying
 
-            # ── 攔截：握拳靠近飛行方塊 → 擊碎消滅 ──
-            CATCH_DIST = 0.10   # 掌心距離門檻（歸一化座標）
-            surviving=[]
+            # ── 攔截：護盾格擋 / 握拳擊碎飛行方塊 ──
+            CATCH_DIST = 0.10
+            surviving = []
             for fc in flying_cubes:
-                caught=False
-                for lms in hands.values():
-                    hpx,hpy = palm_center(lms)
-                    if (math.hypot(hpx-fc.x, hpy-fc.y) < CATCH_DIST
-                            and detect_gesture(lms)=='fist'):
-                        # 爆炸粒子 + 額外白光
-                        ps.burst(fc.x,fc.y, 60, fc.face_colors[0],
-                                 speed=0.04, life=55)
-                        for col in fc.face_colors[1::2]:
-                            ps.burst(fc.x,fc.y, 18, col, speed=0.028, life=38)
-                        ps.burst(fc.x,fc.y, 25, (255,255,255),
-                                 speed=0.022, life=30)
-                        caught=True
-                        break
-                if not caught:
+                intercepted = False
+                # 1. 護盾格擋
+                for shield in shields.values():
+                    if shield.check_block(fc, ps):
+                        intercepted = True; break
+                # 2. 握拳擊碎
+                if not intercepted:
+                    for lms in hands.values():
+                        hpx, hpy = palm_center(lms)
+                        if (math.hypot(hpx-fc.x, hpy-fc.y) < CATCH_DIST
+                                and detect_gesture(lms) == 'fist'):
+                            ps.burst(fc.x,fc.y, 60, fc.face_colors[0], speed=0.04, life=55)
+                            for col in fc.face_colors[1::2]:
+                                ps.burst(fc.x,fc.y, 18, col, speed=0.028, life=38)
+                            ps.burst(fc.x,fc.y, 25, (255,255,255), speed=0.022, life=30)
+                            intercepted = True; break
+                if not intercepted:
                     surviving.append(fc)
-            flying_cubes=surviving
+            flying_cubes = surviving
 
             # ── 雙手魔法陣：兩手都持有方塊時出現連線光束 ──
             held_cubes = [c for c in active_cubes.values() if c.state=='held']
@@ -686,6 +921,15 @@ def main():
                                tuple(c//2 for c in col_mix), 1)
                 frame[:] = cv2.add(frame, cv2.GaussianBlur(beam_layer,(11,11),0))
                 frame[:] = cv2.add(frame, beam_layer)
+
+            # ── 奇異博士系統：魔法陣、傳送門、護盾 ──
+            magic_circle.update(hands)
+            magic_circle.draw(frame)
+            for portal in portals.values():
+                portal.update(ps)
+                portal.draw(frame)
+            for shield in shields.values():
+                shield.draw(frame)
 
             # 粒子（加法混合）
             ps.update()
