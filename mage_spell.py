@@ -634,6 +634,28 @@ def main():
                     still_flying.append(fc)
             flying_cubes=still_flying
 
+            # ── 攔截：握拳靠近飛行方塊 → 擊碎消滅 ──
+            CATCH_DIST = 0.10   # 掌心距離門檻（歸一化座標）
+            surviving=[]
+            for fc in flying_cubes:
+                caught=False
+                for lms in hands.values():
+                    hpx,hpy = palm_center(lms)
+                    if (math.hypot(hpx-fc.x, hpy-fc.y) < CATCH_DIST
+                            and detect_gesture(lms)=='fist'):
+                        # 爆炸粒子 + 額外白光
+                        ps.burst(fc.x,fc.y, 60, fc.face_colors[0],
+                                 speed=0.04, life=55)
+                        for col in fc.face_colors[1::2]:
+                            ps.burst(fc.x,fc.y, 18, col, speed=0.028, life=38)
+                        ps.burst(fc.x,fc.y, 25, (255,255,255),
+                                 speed=0.022, life=30)
+                        caught=True
+                        break
+                if not caught:
+                    surviving.append(fc)
+            flying_cubes=surviving
+
             # ── 雙手魔法陣：兩手都持有方塊時出現連線光束 ──
             held_cubes = [c for c in active_cubes.values() if c.state=='held']
             if len(held_cubes) == 2:
