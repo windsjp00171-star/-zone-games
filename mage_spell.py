@@ -177,18 +177,24 @@ def detect_gesture(lms):
 def is_open(lms):
     return detect_gesture(lms) == 'open'
 
-def palm_facing_camera(lms, handedness='Right'):
+def palm_facing_up(lms, handedness='Right'):
     """
-    用手掌法向量判斷是否朝向鏡頭。
-    叉積 (wrist→index_MCP) × (wrist→pinky_MCP) 的 z 分量：
-      右手朝向鏡頭 → z < 0
-      左手朝向鏡頭 → z > 0
+    掌心朝上（施法姿勢）：叉積的 Y 分量
+      MediaPipe y 朝下，所以 ny < 0 = 法向量朝上（天花板）
+      右手掌心朝上 → ny < 0
+      左手掌心朝上 → ny > 0
     """
-    w  = lms[0];  i5 = lms[5];  p17 = lms[17]
-    v1 = (i5.x-w.x,  i5.y-w.y,  i5.z-w.z)
-    v2 = (p17.x-w.x, p17.y-w.y, p17.z-w.z)
-    nz = v1[0]*v2[1] - v1[1]*v2[0]   # z 分量
-    return (nz < 0) if handedness == 'Right' else (nz > 0)
+    w   = lms[0]; i5 = lms[5]; p17 = lms[17]
+    v1z, v1x = i5.z-w.z,  i5.x-w.x
+    v2z, v2x = p17.z-w.z, p17.x-w.x
+    ny = v1z*v2x - v1x*v2z   # cross product y 分量
+    # 正規化後設門檻，避免側面誤觸
+    import math
+    nx = (i5.y-w.y)*(p17.z-w.z) - (i5.z-w.z)*(p17.y-w.y)
+    nz = (i5.x-w.x)*(p17.y-w.y) - (i5.y-w.y)*(p17.x-w.x)
+    mag = math.sqrt(nx*nx + ny*ny + nz*nz) + 1e-6
+    ny_norm = ny / mag
+    return (ny_norm < -0.25) if handedness == 'Right' else (ny_norm > 0.25)
 
 def draw_hand(frame, lms):
     h,w = frame.shape[:2]
@@ -273,7 +279,7 @@ class SpellCube:
 
         if self.state == 'idle':
             # 必須手掌張開 + 朝向鏡頭 才觸發召喚
-            facing = (lms is None or palm_facing_camera(lms, handedness))
+            facing = (lms is None or palm_facing_up(lms, handedness))
             if detected and open_palm and facing:
                 self.state = 'conjuring'
                 self.progress = 0.0
@@ -294,7 +300,7 @@ class SpellCube:
                        random.randint(12,22), bright)
             if self.progress>=1.0: self.state='held'
             # 把手背過去 or 握拳 = 取消召喚
-            facing = (lms is None or palm_facing_camera(lms, handedness))
+            facing = (lms is None or palm_facing_up(lms, handedness))
             if not detected or (gesture == 'fist') or not facing: self._idle()
 
         elif self.state == 'held':
