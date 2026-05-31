@@ -79,35 +79,51 @@ class GameEngine:
     DEFAULT_TIME = 20   # 每題預設秒數
 
     def __init__(self):
-        self.questions   = []         # [{text, options:{A,B,C,D}, answer, time}]
-        self.q_idx       = -1
-        self.state       = 'lobby'    # lobby / question / reveal / board
-        self.countdown   = 0
-        self.counts      = {z: 0 for z in ZONES}
-        self.scores      = {z: 0 for z in ZONES}   # 累計分數
-        self.round_info  = {}         # 每題結果
-        self._ticker     = None       # asyncio Task
-        self.config      = {
+        self.questions      = []
+        self.q_idx          = -1
+        self.state          = 'lobby'
+        self.countdown      = 0
+        self.counts         = {z: 0 for z in ZONES}
+        self.scores         = {z: 0 for z in ZONES}
+        self.round_info     = {}
+        self._ticker        = None
+        self._manual_counts = None   # 手動備援：不為 None 時停止相機覆蓋
+        self.config         = {
             'event_title': '區域大挑戰',
             'zone_names':  {'A': '紅區', 'B': '綠區', 'C': '藍區', 'D': '黃區'},
+            'mode':        '4zone',   # '4zone' | '2zone'
+            'left_name':   '左側隊伍',
+            'right_name':  '右側隊伍',
+            'bg_image':    '',
         }
 
     # ── 快照（廣播給所有 client）──────────────────────────────────────────────
 
     def snapshot(self):
-        q = self.questions[self.q_idx] if 0 <= self.q_idx < len(self.questions) else None
-        return {
-            'state':      self.state,
-            'q_idx':      self.q_idx,
-            'total_q':    len(self.questions),
-            'questions':  self.questions,
-            'question':   q,
-            'countdown':  self.countdown,
-            'counts':     self.counts,
-            'scores':     self.scores,
-            'round_info': self.round_info,
-            'config':     self.config,
+        q   = self.questions[self.q_idx] if 0 <= self.q_idx < len(self.questions) else None
+        snap = {
+            'state':        self.state,
+            'q_idx':        self.q_idx,
+            'total_q':      len(self.questions),
+            'questions':    self.questions,
+            'question':     q,
+            'countdown':    self.countdown,
+            'counts':       self.counts,
+            'scores':       self.scores,
+            'round_info':   self.round_info,
+            'config':       self.config,
+            'manual_mode':  self._manual_counts is not None,
         }
+        if self.config.get('mode') == '2zone':
+            snap['team_counts'] = {
+                'left':  self.counts.get('A',0) + self.counts.get('C',0),
+                'right': self.counts.get('B',0) + self.counts.get('D',0),
+            }
+            snap['team_scores'] = {
+                'left':  self.scores.get('A',0) + self.scores.get('C',0),
+                'right': self.scores.get('B',0) + self.scores.get('D',0),
+            }
+        return snap
 
     # ── 處理主持人指令 ────────────────────────────────────────────────────────
 
@@ -181,10 +197,23 @@ class GameEngine:
 
         elif cmd == 'set_config':
             cfg = data.get('config', {})
-            if 'event_title' in cfg:
-                self.config['event_title'] = str(cfg['event_title'])
+            for key in ('event_title', 'mode', 'left_name', 'right_name', 'bg_image'):
+                if key in cfg:
+                    self.config[key] = str(cfg[key])
             if 'zone_names' in cfg:
                 self.config['zone_names'].update(cfg['zone_names'])
+
+        elif cmd == 'adjust_count':
+            z     = data.get('zone')
+            delta = int(data.get('delta', 0))
+            if z in self.counts:
+                if self._manual_counts is None:
+                    self._manual_counts = dict(self.counts)
+                self._manual_counts[z] = max(0, self._manual_counts.get(z, 0) + delta)
+                self.counts = dict(self._manual_counts)
+
+        elif cmd == 'auto_counts':
+            self._manual_counts = None
 
         elif cmd == 'set_time':
             self.DEFAULT_TIME = int(data.get('time', 20))
@@ -216,9 +245,16 @@ class GameEngine:
         if self._ticker: self._ticker.cancel()
         q   = self.questions[self.q_idx]
         ans = q['answer']
-        correct = self.counts.get(ans, 0)
-        wrong   = sum(v for k, v in self.counts.items() if k != ans)
-        self.scores[ans]  += correct
+        if self.config.get('mode') == '2zone':
+            # 左隊 = A+C，右隊 = B+D；answer 'A'=左隊勝, 'B'=右隊勝
+            left  = self.counts.get('A',0) + self.counts.get('C',0)
+            right = self.counts.get('B',0) + self.counts.get('D',0)
+            correct = left  if ans in ('A','C') else right
+            wrong   = right if ans in ('A','C') else left
+        else:
+            correct = self.counts.get(ans, 0)
+            wrong   = sum(v for k, v in self.counts.items() if k != ans)
+        self.scores[ans] += correct
         self.round_info = {
             'answer':  ans,
             'correct': correct,
@@ -231,7 +267,8 @@ class GameEngine:
     # ── 更新人數（由偵測執行緒呼叫）─────────────────────────────────────────
 
     def update_counts(self, counts: dict):
-        self.counts = counts
+        if self._manual_counts is None:
+            self.counts = counts
 
 
 # ── 全域狀態 ──────────────────────────────────────────────────────────────────

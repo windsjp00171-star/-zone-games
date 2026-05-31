@@ -24,12 +24,15 @@ header h1{font-size:1.3rem;font-weight:900}
 #conn{font-size:.85rem;color:var(--muted)}
 
 /* ── 區域人數（header 右邊）── */
-#live-counts{display:flex;gap:8px;margin-left:auto}
-.lc{padding:4px 14px;border-radius:8px;font-size:.9rem;font-weight:900;color:#fff}
-.lc-A{background:var(--a)}
-.lc-B{background:var(--b)}
-.lc-C{background:var(--c)}
-.lc-D{background:var(--d)}
+#live-counts{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.lc-grp{display:flex;align-items:center;gap:2px}
+.lc{padding:4px 10px;border-radius:8px;font-size:.9rem;font-weight:900;color:#fff;min-width:52px;text-align:center}
+.lc-A{background:var(--a)}.lc-B{background:var(--b)}.lc-C{background:var(--c)}.lc-D{background:var(--d)}
+.lc-btn{border:none;border-radius:6px;width:22px;height:22px;font-size:1rem;cursor:pointer;
+  background:#334155;color:var(--text);display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
+.lc-btn:hover{background:#475569}
+#manual-badge{font-size:.72rem;color:var(--yellow);padding:2px 8px;border:1px solid var(--yellow);border-radius:999px;display:none}
+#manual-badge.on{display:inline}
 
 /* ── 主體 ── */
 main{display:grid;grid-template-columns:1fr 360px;gap:0;flex:1;overflow:hidden}
@@ -115,10 +118,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
   <h1>🎮 主持人後台</h1>
   <span id="conn">連接中…</span>
   <div id="live-counts">
-    <div class="lc lc-A" id="lc-A">A 0</div>
-    <div class="lc lc-B" id="lc-B">B 0</div>
-    <div class="lc lc-C" id="lc-C">C 0</div>
-    <div class="lc lc-D" id="lc-D">D 0</div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('A',-1)">−</button><div class="lc lc-A" id="lc-A">A 0</div><button class="lc-btn" onclick="adjustCount('A',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('B',-1)">−</button><div class="lc lc-B" id="lc-B">B 0</div><button class="lc-btn" onclick="adjustCount('B',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('C',-1)">−</button><div class="lc lc-C" id="lc-C">C 0</div><button class="lc-btn" onclick="adjustCount('C',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('D',-1)">−</button><div class="lc lc-D" id="lc-D">D 0</div><button class="lc-btn" onclick="adjustCount('D',1)">+</button></div>
+    <span id="manual-badge" title="點此恢復相機偵測" style="cursor:pointer" onclick="send({cmd:'auto_counts'})">⚠ 手動</span>
   </div>
 </header>
 
@@ -142,19 +146,27 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
     <textarea id="f-text" rows="2" placeholder="輸入問題…"></textarea>
 
     <label>選項</label>
-    <div class="opts-grid">
+    <div id="q-opts-4zone" class="opts-grid">
       <div class="opt-row"><span class="opt-label A">A</span><input id="f-optA" placeholder="選項 A"></div>
       <div class="opt-row"><span class="opt-label B">B</span><input id="f-optB" placeholder="選項 B"></div>
       <div class="opt-row"><span class="opt-label C">C</span><input id="f-optC" placeholder="選項 C"></div>
       <div class="opt-row"><span class="opt-label D">D</span><input id="f-optD" placeholder="選項 D"></div>
     </div>
+    <div id="q-opts-2zone" style="display:none;margin-top:4px">
+      <div class="opt-row"><span class="opt-label A" style="color:var(--a)">左</span><input id="f-opt2L" placeholder="左側選項（新娘先提求婚…）"></div>
+      <div class="opt-row" style="margin-top:6px"><span class="opt-label B" style="color:var(--b)">右</span><input id="f-opt2R" placeholder="右側選項"></div>
+    </div>
 
     <label>正確答案</label>
-    <select id="f-ans">
+    <select id="f-ans" id="q-ans-4zone">
       <option value="A">A（紅區）</option>
       <option value="B">B（綠區）</option>
       <option value="C">C（藍區）</option>
       <option value="D">D（黃區）</option>
+    </select>
+    <select id="q-ans-2zone" style="display:none">
+      <option value="A">左側 — 左側隊伍</option>
+      <option value="B">右側 — 右側隊伍</option>
     </select>
 
     <label>作答時間（秒）</label>
@@ -224,12 +236,33 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
     <h3 style="font-size:.85rem;color:var(--muted);margin-bottom:10px">⚙️ 活動客製化</h3>
     <label>活動名稱</label>
     <input id="cfg-title" placeholder="區域大挑戰">
-    <div class="opts-grid" style="margin-top:10px">
-      <div class="opt-row"><span class="opt-label A">A</span><input id="cfg-zA" placeholder="紅區"></div>
-      <div class="opt-row"><span class="opt-label B">B</span><input id="cfg-zB" placeholder="綠區"></div>
-      <div class="opt-row"><span class="opt-label C">C</span><input id="cfg-zC" placeholder="藍區"></div>
-      <div class="opt-row"><span class="opt-label D">D</span><input id="cfg-zD" placeholder="黃區"></div>
+
+    <label style="margin-top:10px">遊戲模式</label>
+    <div style="display:flex;gap:16px;margin-top:4px">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:.88rem">
+        <input type="radio" name="cfg-mode" value="4zone" checked onchange="onModeChange('4zone')"> 四區投票
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:.88rem">
+        <input type="radio" name="cfg-mode" value="2zone" onchange="onModeChange('2zone')"> 雙隊對抗
+      </label>
     </div>
+
+    <div id="cfg-4zone-opts">
+      <div class="opts-grid" style="margin-top:8px">
+        <div class="opt-row"><span class="opt-label A">A</span><input id="cfg-zA" placeholder="紅區"></div>
+        <div class="opt-row"><span class="opt-label B">B</span><input id="cfg-zB" placeholder="綠區"></div>
+        <div class="opt-row"><span class="opt-label C">C</span><input id="cfg-zC" placeholder="藍區"></div>
+        <div class="opt-row"><span class="opt-label D">D</span><input id="cfg-zD" placeholder="黃區"></div>
+      </div>
+    </div>
+    <div id="cfg-2zone-opts" style="display:none;margin-top:8px">
+      <div class="opt-row"><span style="width:28px;font-weight:900;color:var(--a)">左</span><input id="cfg-leftName" placeholder="新娘隊"></div>
+      <div class="opt-row" style="margin-top:6px"><span style="width:28px;font-weight:900;color:var(--b)">右</span><input id="cfg-rightName" placeholder="新郎隊"></div>
+    </div>
+
+    <label style="margin-top:10px">背景圖片（選填，貼上圖片網址）</label>
+    <input id="cfg-bg" type="url" placeholder="https://…">
+
     <button class="btn btn-add" style="margin-top:12px" onclick="applyConfig()">✅ 套用設定</button>
   </div>
 </div>
@@ -242,17 +275,38 @@ let ZONE_NAMES = {A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
 const ZONE_COLORS = {A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
 
 function applyConfig(){
-  const zn = {
-    A: document.getElementById('cfg-zA').value.trim() || '紅區',
-    B: document.getElementById('cfg-zB').value.trim() || '綠區',
-    C: document.getElementById('cfg-zC').value.trim() || '藍區',
-    D: document.getElementById('cfg-zD').value.trim() || '黃區',
-  };
-  send({cmd:'set_config', config:{
+  const mode = document.querySelector('input[name="cfg-mode"]:checked')?.value || '4zone';
+  const cfg  = {
     event_title: document.getElementById('cfg-title').value.trim() || '區域大挑戰',
-    zone_names: zn,
-  }});
+    mode,
+    bg_image: document.getElementById('cfg-bg').value.trim(),
+  };
+  if(mode === '4zone'){
+    cfg.zone_names = {
+      A: document.getElementById('cfg-zA').value.trim() || '紅區',
+      B: document.getElementById('cfg-zB').value.trim() || '綠區',
+      C: document.getElementById('cfg-zC').value.trim() || '藍區',
+      D: document.getElementById('cfg-zD').value.trim() || '黃區',
+    };
+  } else {
+    cfg.left_name  = document.getElementById('cfg-leftName').value.trim()  || '左側隊伍';
+    cfg.right_name = document.getElementById('cfg-rightName').value.trim() || '右側隊伍';
+  }
+  send({cmd:'set_config', config: cfg});
 }
+
+function onModeChange(mode){
+  document.getElementById('cfg-4zone-opts').style.display = mode==='4zone' ? '' : 'none';
+  document.getElementById('cfg-2zone-opts').style.display = mode==='2zone' ? '' : 'none';
+  // 更新題目表單的選項欄位
+  const is2 = mode === '2zone';
+  document.getElementById('q-opts-4zone').style.display = is2 ? 'none' : '';
+  document.getElementById('q-opts-2zone').style.display = is2 ? ''     : 'none';
+  document.getElementById('q-ans-4zone').style.display  = is2 ? 'none' : '';
+  document.getElementById('q-ans-2zone').style.display  = is2 ? ''     : 'none';
+}
+
+function adjustCount(zone, delta){ send({cmd:'adjust_count', zone, delta}); }
 
 function syncConfigInputs(cfg){
   const et = cfg.event_title || '';
@@ -261,14 +315,31 @@ function syncConfigInputs(cfg){
   if(!titleEl.matches(':focus')) titleEl.value = et;
   for(const z of ['A','B','C','D']){
     const el = document.getElementById(`cfg-z${z}`);
-    if(!el.matches(':focus')) el.value = zn[z] || '';
+    if(el && !el.matches(':focus')) el.value = zn[z] || '';
   }
+  const lnEl = document.getElementById('cfg-leftName');
+  const rnEl = document.getElementById('cfg-rightName');
+  if(lnEl && !lnEl.matches(':focus')) lnEl.value = cfg.left_name  || '';
+  if(rnEl && !rnEl.matches(':focus')) rnEl.value = cfg.right_name || '';
+  const bgEl = document.getElementById('cfg-bg');
+  if(bgEl && !bgEl.matches(':focus')) bgEl.value = cfg.bg_image || '';
+  // 同步 mode radio
+  const mode = cfg.mode || '4zone';
+  const radio = document.querySelector(`input[name="cfg-mode"][value="${mode}"]`);
+  if(radio && !radio.checked){ radio.checked = true; onModeChange(mode); }
   // 更新 ZONE_NAMES 與答案下拉選單
   Object.assign(ZONE_NAMES, zn);
   for(const z of ['A','B','C','D']){
-    const opt = document.querySelector(`#f-ans option[value="${z}"]`);
+    const opt = document.querySelector(`#f-ans-4z option[value="${z}"]`);
     if(opt) opt.textContent = `${z}（${ZONE_NAMES[z]}）`;
   }
+  // 更新雙隊答案選單文字
+  const lOpt = document.querySelector('#f-ans-2z option[value="A"]');
+  const rOpt = document.querySelector('#f-ans-2z option[value="B"]');
+  if(lOpt) lOpt.textContent = `左側 — ${cfg.left_name||'左側隊伍'}`;
+  if(rOpt) rOpt.textContent = `右側 — ${cfg.right_name||'右側隊伍'}`;
+  // manual mode badge
+  document.getElementById('manual-badge').classList.toggle('on', !!state.manual_mode);
 }
 
 /* ── WebSocket ──────────────────────────────────────────────── */
@@ -304,6 +375,9 @@ function render(){
       stopAutoDemo();
     }
   }
+
+  // 手動備援標示
+  document.getElementById('manual-badge').classList.toggle('on', !!s.manual_mode);
 
   // 即時人數
   for(const z of ['A','B','C','D']){
@@ -385,21 +459,31 @@ function renderQList(s){
 function addQuestion(){
   const text = document.getElementById('f-text').value.trim();
   if(!text){ alert('請輸入題目'); return; }
-  send({
-    cmd:'add_q',
-    text,
-    options:{
+  const mode = (state.config||{}).mode || '4zone';
+  let options, answer;
+  if(mode === '2zone'){
+    options = {
+      A: document.getElementById('f-opt2L').value.trim() || '左側',
+      B: document.getElementById('f-opt2R').value.trim() || '右側',
+      C:'', D:'',
+    };
+    answer = document.getElementById('q-ans-2zone').value;
+  } else {
+    options = {
       A: document.getElementById('f-optA').value.trim()||'選項 A',
       B: document.getElementById('f-optB').value.trim()||'選項 B',
       C: document.getElementById('f-optC').value.trim()||'選項 C',
       D: document.getElementById('f-optD').value.trim()||'選項 D',
-    },
-    answer: document.getElementById('f-ans').value,
-    time:   +document.getElementById('f-time').value,
+    };
+    answer = document.getElementById('f-ans').value;
+  }
+  send({cmd:'add_q', text, options, answer,
+    time:  +document.getElementById('f-time').value,
     image:  document.getElementById('f-img').value.trim(),
   });
   document.getElementById('f-text').value='';
-  ['A','B','C','D'].forEach(k=>document.getElementById(`f-opt${k}`).value='');
+  ['A','B','C','D'].forEach(k=>{const el=document.getElementById(`f-opt${k}`);if(el)el.value='';});
+  ['f-opt2L','f-opt2R'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('f-img').value='';
   document.getElementById('f-img-preview').style.display='none';
 }

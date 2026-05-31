@@ -162,6 +162,35 @@ body{
 #ws-dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
 .sb{background:rgba(255,255,255,.1);padding:3px 12px;border-radius:999px}
 
+/* ── 雙隊模式（2-zone）────────────────────────────────────── */
+#grid-2z{display:none;gap:clamp(14px,3vw,28px);padding:0 clamp(14px,3vw,32px);
+  width:min(940px,98vw);flex:1;align-content:center;grid-template-columns:1fr 1fr}
+.zone-card-2z{border-radius:28px;padding:clamp(20px,4vw,48px) 20px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  border:5px solid rgba(0,0,0,.3);
+  box-shadow:0 10px 0 rgba(0,0,0,.35),0 18px 32px rgba(0,0,0,.4);
+  animation:float 4s ease-in-out infinite;position:relative;overflow:hidden}
+.zone-card-2z::before{content:'';position:absolute;inset:0;border-radius:24px;
+  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);pointer-events:none}
+#zone-2L{background:linear-gradient(145deg,var(--a),var(--a2));animation-delay:0s}
+#zone-2R{background:linear-gradient(145deg,var(--b),var(--b2));animation-delay:-.8s}
+.zone-2-name{font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(1.2rem,3vw,2rem);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.3)}
+#q-grid-2z{display:none;grid-template-columns:1fr 1fr;
+  gap:clamp(10px,2vw,16px);width:min(860px,96vw)}
+.q-zone-2z{border-radius:20px;padding:clamp(14px,3vw,28px) 18px;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  border:4px solid rgba(0,0,0,.25);box-shadow:0 6px 0 rgba(0,0,0,.3);
+  animation:float 4s ease-in-out infinite}
+.qz2-L{background:linear-gradient(135deg,var(--a),var(--a2))}
+.qz2-R{background:linear-gradient(135deg,var(--b),var(--b2))}
+.q2-team-name{font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(.9rem,2.2vw,1.3rem);color:rgba(255,255,255,.9)}
+.q2-option{font-size:clamp(1rem,2.4vw,1.5rem);color:#fff;text-align:center;
+  text-shadow:1px 1px 0 rgba(0,0,0,.4);line-height:1.3}
+.q2-cnt{font-size:clamp(1.5rem,4vw,2.5rem);color:#fff;
+  text-shadow:3px 3px 0 rgba(0,0,0,.4);font-weight:bold}
+
 /* ── Lobby 操作指引 ──────────────────────────────────────── */
 #lobby-guide{padding:4px 0 18px;width:100%;display:flex;justify-content:center}
 .guide-inner{
@@ -216,6 +245,20 @@ body{
     <div class="zone-card" id="zone-C"><div class="zone-emoji">🔵</div><div class="zone-letter">C</div><div class="zone-count" id="cnt-C">0</div><div class="zone-tag">藍區</div></div>
     <div class="zone-card" id="zone-D"><div class="zone-emoji">🟡</div><div class="zone-letter">D</div><div class="zone-count" id="cnt-D">0</div><div class="zone-tag">黃區</div></div>
   </div>
+  <!-- 雙隊模式大廳 -->
+  <div id="grid-2z" style="display:none">
+    <div class="zone-card-2z" id="zone-2L">
+      <div class="zone-emoji">⬅️</div>
+      <div class="zone-2-name" id="cnt-2L-name">左側隊伍</div>
+      <div class="zone-count" id="cnt-2L">0</div>
+    </div>
+    <div class="zone-card-2z" id="zone-2R">
+      <div class="zone-emoji">➡️</div>
+      <div class="zone-2-name" id="cnt-2R-name">右側隊伍</div>
+      <div class="zone-count" id="cnt-2R">0</div>
+    </div>
+  </div>
+
   <div id="lobby-guide">
     <div class="guide-inner">
       <span class="guide-step">① 走到螢幕上對應顏色的區域站好</span>
@@ -241,6 +284,19 @@ body{
     <div class="q-zone qz-B" id="qz-B"><div class="q-zone-lbl">B</div><div class="q-option" id="qo-B">—</div><div class="q-zone-cnt" id="qc-B">0</div></div>
     <div class="q-zone qz-C" id="qz-C"><div class="q-zone-lbl">C</div><div class="q-option" id="qo-C">—</div><div class="q-zone-cnt" id="qc-C">0</div></div>
     <div class="q-zone qz-D" id="qz-D"><div class="q-zone-lbl">D</div><div class="q-option" id="qo-D">—</div><div class="q-zone-cnt" id="qc-D">0</div></div>
+  </div>
+  <!-- 雙隊問題區 -->
+  <div id="q-grid-2z" style="display:none">
+    <div class="q-zone-2z qz2-L">
+      <div class="q2-team-name" id="q2-lname">左側隊伍</div>
+      <div class="q2-option" id="q2-lopt">—</div>
+      <div class="q2-cnt" id="q2-lcnt">0 人</div>
+    </div>
+    <div class="q-zone-2z qz2-R">
+      <div class="q2-team-name" id="q2-rname">右側隊伍</div>
+      <div class="q2-option" id="q2-ropt">—</div>
+      <div class="q2-cnt" id="q2-rcnt">0 人</div>
+    </div>
   </div>
 </div>
 
@@ -324,6 +380,8 @@ function applyConfigDisplay(cfg){
     document.getElementById('title').textContent = '🎮 ' + cfg.event_title;
   const zn = cfg.zone_names || {};
   Object.assign(ZONE_N, zn);
+  ZONE_N._left  = cfg.left_name  || '左側隊伍';
+  ZONE_N._right = cfg.right_name || '右側隊伍';
   // 大廳區域標籤
   for(const z of ['A','B','C','D']){
     const tag = document.querySelector(`#zone-${z} .zone-tag`);
@@ -334,6 +392,16 @@ function applyConfigDisplay(cfg){
     const tag = document.querySelector(`#rv-${z} .rv-tag`);
     if(tag) tag.textContent = ZONE_N[z];
   }
+  // 背景圖片
+  document.body.style.backgroundImage = cfg.bg_image ? `url('${cfg.bg_image}')` : '';
+  document.body.style.backgroundSize     = 'cover';
+  document.body.style.backgroundPosition = 'center';
+  // 切換 2zone / 4zone 顯示
+  const is2 = cfg.mode === '2zone';
+  document.getElementById('grid').style.display    = is2 ? 'none' : '';
+  document.getElementById('grid-2z').style.display = is2 ? ''     : 'none';
+  document.getElementById('q-grid').style.display    = is2 ? 'none' : '';
+  document.getElementById('q-grid-2z').style.display = is2 ? ''     : 'none';
 }
 
 function showView(name){
@@ -344,6 +412,15 @@ function showView(name){
 
 function renderLobby(s){
   const counts=s.counts||{};
+  const is2=(s.config||{}).mode==='2zone';
+  if(is2){
+    const tc=s.team_counts||{};
+    document.getElementById('cnt-2L-name').textContent=ZONE_N._left||'左側隊伍';
+    document.getElementById('cnt-2R-name').textContent=ZONE_N._right||'右側隊伍';
+    document.getElementById('cnt-2L').textContent=tc.left||0;
+    document.getElementById('cnt-2R').textContent=tc.right||0;
+    return;
+  }
   for(const z of ['A','B','C','D']){
     const n=counts[z]||0, old=prev[z];
     prev[z]=n;
@@ -363,6 +440,17 @@ function renderQuestion(s){
   const imgWrap=document.getElementById('q-img-wrap'), imgEl=document.getElementById('q-img');
   if(q.image){ imgEl.src=q.image; imgWrap.style.display='block'; }
   else        { imgWrap.style.display='none'; imgEl.src=''; }
+  // 雙隊模式選項
+  const is2=(s.config||{}).mode==='2zone', tc=s.team_counts||{};
+  if(is2){
+    const opts=q.options||{};
+    document.getElementById('q2-lname').textContent=ZONE_N._left||'左側隊伍';
+    document.getElementById('q2-rname').textContent=ZONE_N._right||'右側隊伍';
+    document.getElementById('q2-lopt').textContent=opts.A||'—';
+    document.getElementById('q2-ropt').textContent=opts.B||'—';
+    document.getElementById('q2-lcnt').textContent=`${tc.left||0} 人`;
+    document.getElementById('q2-rcnt').textContent=`${tc.right||0} 人`;
+  }
   for(const z of ['A','B','C','D']){
     document.getElementById('qo-'+z).textContent=opts[z]||'—';
     document.getElementById('qc-'+z).textContent=`${counts[z]||0} 人`;
@@ -377,31 +465,67 @@ function renderQuestion(s){
 }
 
 function renderReveal(s){
-  const ri=s.round_info||{}, ans=ri.answer||'', counts=ri.counts||ri.zone_counts||{};
-  document.getElementById('reveal-ans-label').textContent=ans?`${ans} ${ZONE_N[ans]}`:'—';
-  for(const z of ['A','B','C','D']){
-    document.getElementById('rvc-'+z).textContent=counts[z]??'0';
-    const el=document.getElementById('rv-'+z);
-    el.className='rv-zone qz-'+z+(z===ans?' correct':' wrong');
+  const ri=s.round_info||{}, ans=ri.answer||'', counts=ri.counts||{};
+  const is2=(s.config||{}).mode==='2zone';
+  if(is2){
+    const leftWin=ans==='A'||ans==='C';
+    document.getElementById('reveal-ans-label').textContent=
+      leftWin?(ZONE_N._left||'左側隊伍'):(ZONE_N._right||'右側隊伍');
+    const left=(counts.A||0)+(counts.C||0), right=(counts.B||0)+(counts.D||0);
+    document.getElementById('rvc-A').textContent=left;
+    document.getElementById('rvc-B').textContent=right;
+    document.getElementById('rvc-C').textContent='';
+    document.getElementById('rvc-D').textContent='';
+    document.querySelector('#rv-A .rv-tag').textContent=ZONE_N._left||'左側';
+    document.querySelector('#rv-B .rv-tag').textContent=ZONE_N._right||'右側';
+    document.getElementById('rv-A').className='rv-zone qz-A'+(leftWin?' correct':' wrong');
+    document.getElementById('rv-B').className='rv-zone qz-B'+(leftWin?' wrong':' correct');
+    document.getElementById('rv-C').style.display='none';
+    document.getElementById('rv-D').style.display='none';
+  } else {
+    document.getElementById('reveal-ans-label').textContent=ans?`${ans} ${ZONE_N[ans]}`:'—';
+    for(const z of ['A','B','C','D']){
+      document.getElementById('rv-'+z).style.display='';
+      document.getElementById('rvc-'+z).textContent=counts[z]??'0';
+      document.getElementById('rv-'+z).className='rv-zone qz-'+z+(z===ans?' correct':' wrong');
+    }
   }
   if(ans) burst(35);
 }
 
 function renderBoard(s){
-  const scores=s.scores||{};
-  const rows=[...['A','B','C','D']].sort((a,b)=>(scores[b]||0)-(scores[a]||0));
-  const maxSc=Math.max(1,...Object.values(scores));
+  const is2=(s.config||{}).mode==='2zone';
   const medals=['🥇','🥈','🥉','4️⃣'];
-  document.getElementById('board-rows').innerHTML=rows.map((z,i)=>{
-    const sc=scores[z]||0;
-    return `<div class="board-row${i===0?' rank1':''}">
-      <div class="br-rank">${medals[i]}</div>
-      <div class="br-color" style="background:${ZONE_C[z]}"></div>
-      <div class="br-name">${z} ${ZONE_N[z]}</div>
-      <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${ZONE_C[z]}"></div></div>
-      <div class="br-score">${sc}</div>
-    </div>`;
-  }).join('');
+  let rows;
+  if(is2){
+    const ts=s.team_scores||{};
+    const pairs=[['left',ZONE_N._left||'左側',ZONE_C['A'],ts.left||0],
+                 ['right',ZONE_N._right||'右側',ZONE_C['B'],ts.right||0]];
+    pairs.sort((a,b)=>b[3]-a[3]);
+    const maxSc=Math.max(1,...pairs.map(p=>p[3]));
+    document.getElementById('board-rows').innerHTML=pairs.map(([,name,col,sc],i)=>`
+      <div class="board-row${i===0?' rank1':''}">
+        <div class="br-rank">${medals[i]}</div>
+        <div class="br-color" style="background:${col}"></div>
+        <div class="br-name">${name}</div>
+        <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${col}"></div></div>
+        <div class="br-score">${sc}</div>
+      </div>`).join('');
+  } else {
+    const scores=s.scores||{};
+    rows=[...['A','B','C','D']].sort((a,b)=>(scores[b]||0)-(scores[a]||0));
+    const maxSc=Math.max(1,...Object.values(scores));
+    document.getElementById('board-rows').innerHTML=rows.map((z,i)=>{
+      const sc=scores[z]||0;
+      return `<div class="board-row${i===0?' rank1':''}">
+        <div class="br-rank">${medals[i]}</div>
+        <div class="br-color" style="background:${ZONE_C[z]}"></div>
+        <div class="br-name">${z} ${ZONE_N[z]}</div>
+        <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${ZONE_C[z]}"></div></div>
+        <div class="br-score">${sc}</div>
+      </div>`;
+    }).join('');
+  }
   burst(50);
 }
 
