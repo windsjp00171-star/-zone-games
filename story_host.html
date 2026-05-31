@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>故事引擎 — 主持人</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#111;color:#eee;
+  font-family:'Segoe UI','PingFang TC','Microsoft YaHei',sans-serif;
+  padding:18px;min-height:100vh}
+h1{font-size:17px;color:#f0c060;margin-bottom:16px;letter-spacing:.08em}
+
+.bar{
+  background:#1e1e1e;border-radius:10px;
+  padding:11px 15px;margin-bottom:16px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%}
+.on{background:#4f4}.off{background:#f44}
+.pcount{font-size:20px;font-weight:700;color:#f0c060}
+
+.nav{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.btn-prev{
+  flex:1;min-width:110px;padding:18px;
+  background:#2a2a2a;border:1px solid #444;border-radius:10px;
+  color:#ccc;font-size:17px;cursor:pointer;transition:.15s}
+.btn-prev:hover{background:#333}
+.btn-next{
+  flex:2;min-width:180px;padding:18px;
+  background:#2a1800;border:2px solid #f0c060;border-radius:10px;
+  color:#f0c060;font-size:21px;font-weight:700;cursor:pointer;transition:.15s}
+.btn-next:hover{background:#3a2200}
+.btn-reset{
+  padding:9px 16px;background:#2a0000;
+  border:1px solid #844;border-radius:8px;
+  color:#f88;cursor:pointer;font-size:13px;align-self:center}
+.btn-reset:hover{background:#3a0000}
+
+.scene-list{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}
+.si{
+  background:#1a1a1a;border:1px solid #333;border-radius:10px;
+  padding:13px 15px;cursor:pointer;transition:.15s;
+  display:flex;align-items:center;gap:11px}
+.si:hover{background:#222}
+.si.active{background:#1e1600;border-color:#f0c060}
+.si-num{
+  width:26px;height:26px;border-radius:50%;
+  background:#333;display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:#999;flex-shrink:0}
+.si.active .si-num{background:#f0c060;color:#000}
+.si-info{flex:1;min-width:0}
+.si-ch{font-size:13px;color:#f0c060;margin-bottom:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si-pv{font-size:11px;color:#666;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si-trig{
+  font-size:11px;padding:3px 8px;
+  background:#222;border-radius:20px;color:#888;flex-shrink:0}
+.si.active .si-trig{background:#2a2000;color:#f0c060}
+
+.zgrid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:8px;margin-top:4px}
+.zbox{
+  background:#1a1a1a;border:1px solid #333;
+  border-radius:8px;padding:10px;text-align:center}
+.zname{font-size:11px;color:#777;margin-bottom:3px}
+.zval{font-size:22px;font-weight:700;color:#eee}
+</style>
+</head>
+<body>
+<h1>⬡ 故事引擎 — 主持人</h1>
+
+<div class="bar">
+  <div class="dot off" id="sdot"></div>
+  <span id="stxt" style="font-size:13px;color:#888">連線中…</span>
+  <span style="margin-left:auto;font-size:13px;color:#888">偵測人數：</span>
+  <span class="pcount" id="pcount">0</span>
+</div>
+
+<div class="nav">
+  <button class="btn-prev" onclick="send({cmd:'prev'})">◀ 上一章</button>
+  <button class="btn-next" onclick="send({cmd:'next'})">下一章 ▶</button>
+  <button class="btn-reset" onclick="if(confirm('重設到第一章？'))send({cmd:'reset'})">↺ 重設</button>
+</div>
+
+<div class="scene-list" id="slist"></div>
+
+<div class="zgrid">
+  <div class="zbox"><div class="zname">A 區</div><div class="zval" id="zA">0</div></div>
+  <div class="zbox"><div class="zname">B 區</div><div class="zval" id="zB">0</div></div>
+  <div class="zbox"><div class="zname">C 區</div><div class="zval" id="zC">0</div></div>
+  <div class="zbox"><div class="zname">D 區</div><div class="zval" id="zD">0</div></div>
+</div>
+
+<script>
+const ws = new WebSocket(`ws://${location.hostname}:8767`);
+let builtCount = 0;
+let allScenes  = [];
+
+function send(o){ ws.send(JSON.stringify(o)); }
+
+ws.onopen  = () => { document.getElementById('sdot').className='dot on'; document.getElementById('stxt').textContent='已連線'; };
+ws.onclose = () => { document.getElementById('sdot').className='dot off'; document.getElementById('stxt').textContent='已斷線'; };
+
+function trigLabel(t) {
+  if(!t) return '手動';
+  switch(t.kind){
+    case 'count_gte': return `≥${t.value} 人`;
+    case 'spread':    return `${t.zones} 區有人`;
+    case 'all_zones': return '四區有人';
+    case 'auto':      return `${t.seconds}s 自動`;
+    case 'none':      return '手動';
+    default:          return t.kind;
+  }
+}
+
+ws.onmessage = e => {
+  const d = JSON.parse(e.data);
+  document.getElementById('pcount').textContent = d.total ?? 0;
+
+  const counts = d.counts || {};
+  for(const z of ['A','B','C','D']){
+    const el = document.getElementById('z'+z);
+    if(el) el.textContent = counts[z] ?? 0;
+  }
+
+  const scenes = d.all_scenes || [];
+  const idx    = d.scene_idx ?? 0;
+
+  if(scenes.length && scenes.length !== builtCount){
+    builtCount = scenes.length;
+    allScenes  = scenes;
+    const list = document.getElementById('slist');
+    list.innerHTML = '';
+    scenes.forEach((sc, i) => {
+      const div = document.createElement('div');
+      div.className = 'si' + (i===idx?' active':'');
+      div.id = 'si'+i;
+      div.onclick = () => send({cmd:'goto', idx:i});
+      div.innerHTML = `
+        <div class="si-num">${i+1}</div>
+        <div class="si-info">
+          <div class="si-ch">${sc.chapter || '（結語）'}</div>
+          <div class="si-pv">${(sc.lines&&sc.lines[0])||''}</div>
+        </div>
+        <div class="si-trig">${trigLabel(sc.trigger)}</div>`;
+      list.appendChild(div);
+    });
+  }
+
+  // update active
+  allScenes.forEach((_,i) => {
+    const el = document.getElementById('si'+i);
+    if(el) el.className = 'si' + (i===idx?' active':'');
+  });
+};
+</script>
+</body>
+</html>
