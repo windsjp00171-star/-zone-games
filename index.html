@@ -162,6 +162,30 @@ body{
 #ws-dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
 .sb{background:rgba(255,255,255,.1);padding:3px 12px;border-radius:999px}
 
+/* ── Lobby 操作指引 ──────────────────────────────────────── */
+#lobby-guide{padding:4px 0 18px;width:100%;display:flex;justify-content:center}
+.guide-inner{
+  display:inline-flex;align-items:center;gap:clamp(8px,2vw,18px);
+  background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);
+  border-radius:999px;padding:10px clamp(16px,3vw,34px);
+  font-family:'Nunito',sans-serif;font-weight:800;
+  font-size:clamp(.75rem,1.6vw,.9rem);color:rgba(255,255,255,.72);
+  flex-wrap:wrap;justify-content:center;
+}
+.guide-step{white-space:nowrap}
+.guide-dot{color:rgba(255,255,255,.28);font-size:1.2em;line-height:1}
+
+/* ── 題目序號 ─────────────────────────────────────────────── */
+#q-badge{
+  font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(.9rem,2.2vw,1.3rem);
+  color:rgba(255,255,255,.45);letter-spacing:2px;margin-bottom:-4px;
+}
+
+/* ── 緊迫脈衝（最後 5 秒）───────────────────────────────── */
+@keyframes urgent-pulse{0%,100%{background:rgba(239,68,68,.0)}50%{background:rgba(239,68,68,.18)}}
+#q-view.urgent{animation:urgent-pulse .65s ease-in-out infinite}
+
 /* ── 彩帶 ─────────────────────────────────────────────────── */
 .confetti{position:fixed;top:-14px;pointer-events:none;z-index:99;border-radius:3px;opacity:0;animation:fall 2.2s ease-in forwards}
 @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(110vh) rotate(720deg)}}
@@ -184,10 +208,20 @@ body{
     <div class="zone-card" id="zone-C"><div class="zone-emoji">🔵</div><div class="zone-letter">C</div><div class="zone-count" id="cnt-C">0</div><div class="zone-tag">藍區</div></div>
     <div class="zone-card" id="zone-D"><div class="zone-emoji">🟡</div><div class="zone-letter">D</div><div class="zone-count" id="cnt-D">0</div><div class="zone-tag">黃區</div></div>
   </div>
+  <div id="lobby-guide">
+    <div class="guide-inner">
+      <span class="guide-step">① 走到螢幕上對應顏色的區域站好</span>
+      <span class="guide-dot">·</span>
+      <span class="guide-step">② 主持人出題，倒數計時作答</span>
+      <span class="guide-dot">·</span>
+      <span class="guide-step">③ 時間到！公布正確答案</span>
+    </div>
+  </div>
 </div>
 
 <!-- QUESTION -->
 <div id="q-view" class="view layer">
+  <div id="q-badge">Q<span id="q-num">1</span> / <span id="q-total">?</span></div>
   <div id="q-text-box">載入題目中…</div>
   <div id="countdown-wrap">
     <div id="countdown-num">—</div>
@@ -313,16 +347,20 @@ function renderLobby(s){
 
 function renderQuestion(s){
   const q=s.question||{}, opts=q.options||{}, counts=s.counts||{};
+  document.getElementById('q-num').textContent=(s.q_idx??0)+1;
+  document.getElementById('q-total').textContent=s.total_q||'?';
   document.getElementById('q-text-box').textContent=q.text||'—';
   for(const z of ['A','B','C','D']){
     document.getElementById('qo-'+z).textContent=opts[z]||'—';
     document.getElementById('qc-'+z).textContent=`${counts[z]||0} 人`;
   }
   const t=s.countdown??0, lim=q.time||20;
+  const urgent=t<=5&&t>0;
+  document.getElementById('q-view').classList.toggle('urgent', urgent);
   document.getElementById('countdown-num').textContent=t;
-  document.getElementById('countdown-num').style.color=t<=5?'#ef4444':'#FCC419';
+  document.getElementById('countdown-num').style.color=urgent?'#ef4444':'#FCC419';
   document.getElementById('countdown-bar').style.width=`${Math.max(0,t/lim*100)}%`;
-  document.getElementById('countdown-bar').style.background=t<=5?'#ef4444':'#FCC419';
+  document.getElementById('countdown-bar').style.background=urgent?'#ef4444':'#FCC419';
 }
 
 function renderReveal(s){
@@ -367,6 +405,7 @@ function render(s){
   if(st!==curState){
     const prev=curState; curState=st;
     showView({'lobby':'lobby','question':'q','reveal':'reveal','board':'board'}[st]||'lobby');
+    document.getElementById('q-view').classList.remove('urgent');
     if(st==='reveal') sfxReveal();
     else if(st==='board') sfxBoard();
   }
