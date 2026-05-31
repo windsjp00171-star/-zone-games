@@ -156,18 +156,25 @@ def palm_center(lms):
     return (sum(lms[i].x for i in _PALM_IDS)/5,
             sum(lms[i].y for i in _PALM_IDS)/5)
 
-def is_open(lms):
-    tip_ids = [8,12,16,20]
-    pip_ids = [6,10,14,18]
+def _finger_extended(lms, tip, pip):
     wx,wy = lms[0].x, lms[0].y
-    ok = 0
-    for ti,pi in zip(tip_ids,pip_ids):
-        tip_above = lms[ti].y < lms[pi].y   # 指尖比關節高 = 伸直
-        tip_far   = math.hypot(lms[ti].x-wx,lms[ti].y-wy) > \
-                    math.hypot(lms[pi].x-wx,lms[pi].y-wy)*0.82
-        if tip_above or tip_far:
-            ok += 1
-    return ok >= 3
+    above = lms[tip].y < lms[pip].y
+    far   = math.hypot(lms[tip].x-wx,lms[tip].y-wy) > \
+            math.hypot(lms[pip].x-wx,lms[pip].y-wy)*0.82
+    return above or far
+
+def detect_gesture(lms):
+    """回傳 'open' / 'point' / 'fist' / 'other'"""
+    ext = [_finger_extended(lms, t, p)
+           for t,p in zip([8,12,16,20],[6,10,14,18])]
+    n = sum(ext)
+    if n >= 3:            return 'open'
+    if ext[0] and n == 1: return 'point'   # 只有食指伸直 = 比1
+    if n == 0:            return 'fist'
+    return 'other'
+
+def is_open(lms):
+    return detect_gesture(lms) == 'open'
 
 def draw_hand(frame, lms):
     h,w = frame.shape[:2]
@@ -205,13 +212,15 @@ class SpellCube:
         self.x = self.y = 0.5
         self.vx = self.vy = 0.0
         self.ax = 0.25; self.ay = 0.0; self.az = 0.0
-        self.progress   = 0.0
-        self.trail      = collections.deque(maxlen=28)
-        self.rune_a     = 0.0
-        self.pulse      = 0.0
-        self.fly_frames = 0
-        self.no_hand_f  = 0          # 連續未偵測幀數
+        self.progress    = 0.0
+        self.trail       = collections.deque(maxlen=28)
+        self.rune_a      = 0.0
+        self.pulse       = 0.0
+        self.fly_frames  = 0
+        self.no_hand_f   = 0
         self.face_colors = list(_FACE_BGR)
+        self.spin_rate   = 0.055   # 慢轉（掌心模式）
+        self.gesture     = 'open'  # 目前手勢
 
     def _idle(self):
         self.state = 'idle'; self.progress = 0.0
@@ -228,11 +237,21 @@ class SpellCube:
             r,g,b = colorsys.hsv_to_rgb(hv, sv, vv)
             self.face_colors.append((int(b*255), int(g*255), int(r*255)))
 
-    def update(self, px, py, detected, open_palm, spd, vel_xy, ps: ParticleSystem):
-        self.ay   += 0.055
-        self.ax   += math.sin(self.ay*0.28)*0.009
-        self.rune_a += 0.030
-        self.pulse  = (math.sin(time.time()*4)+1)*0.5
+    def update(self, px, py, tip_x, tip_y, detected, gesture, spd, vel_xy, ps: ParticleSystem):
+        # px,py = 掌心；tip_x,tip_y = 食指尖
+        open_palm = (gesture == 'open')
+
+        # 旋轉速率依手勢切換
+        if self.state == 'held':
+            if gesture == 'point':
+                self.spin_rate = min(self.spin_rate + 0.012, 0.22)  # 加速到劇烈
+            else:
+                self.spin_rate = max(self.spin_rate - 0.008, 0.055)  # 減速回慢轉
+
+        self.ay     += self.spin_rate
+        self.ax     += math.sin(self.ay*0.28)*0.009
+        self.rune_a += 0.030 + self.spin_rate * 0.5
+        self.pulse   = (math.sin(time.time()*4)+1)*0.5
 
         if self.state == 'idle':
             if detected and open_palm:
@@ -245,7 +264,6 @@ class SpellCube:
             self.progress = min(1.0, self.progress + 1/self.CONJURE_FRAMES)
             self.x += (px-self.x)*0.22
             self.y += (py-self.y)*0.22
-            # 召喚粒子朝掌心匯聚
             if random.random() < self.progress*0.55:
                 a = random.uniform(0,2*math.pi)
                 r = random.uniform(0.03,0.08)
@@ -255,28 +273,44 @@ class SpellCube:
                 ps.add(ox,oy, (self.x-ox)*0.04,(self.y-oy)*0.04,
                        random.randint(12,22), bright)
             if self.progress>=1.0: self.state='held'
-            if not detected or not open_palm: self._idle()
+            if not detected or (gesture == 'fist'): self._idle()
 
         elif self.state == 'held':
-            self.x += (px-self.x)*0.28
-            self.y += (py-self.y)*0.28
-            # 常駐環繞粒子
-            if random.random()<0.28:
-                a = random.uniform(0,2*math.pi)
-                r = 0.058+self.pulse*0.01
-                bx = self.x+math.cos(a)*r
-                by = self.y+math.sin(a)*r
-                pc = random.choice(self.face_colors)
-                ps.add(bx,by, math.cos(a)*0.003+random.uniform(-0.002,0.002),
-                       math.sin(a)*0.003-0.005,
-                       random.randint(14,28), pc)
-            # 投射
+            if gesture == 'point':
+                # ── 比1：方塊瞬移到食指尖，劇烈旋轉 ──
+                self.x = tip_x
+                self.y = tip_y
+                # 指尖粒子噴射（表示能量集中）
+                if random.random() < 0.45:
+                    a = random.uniform(0,2*math.pi)
+                    pc = random.choice(self.face_colors)
+                    ps.add(tip_x, tip_y,
+                           math.cos(a)*0.006, math.sin(a)*0.006,
+                           random.randint(6,15), pc, r=4)
+            elif open_palm:
+                # ── 張開手掌：浮在掌心，慢速旋轉 ──
+                self.x += (px-self.x)*0.28
+                self.y += (py-self.y)*0.28
+                if random.random()<0.28:
+                    a = random.uniform(0,2*math.pi)
+                    r = 0.058+self.pulse*0.01
+                    bx = self.x+math.cos(a)*r
+                    by = self.y+math.sin(a)*r
+                    pc = random.choice(self.face_colors)
+                    ps.add(bx,by, math.cos(a)*0.003+random.uniform(-0.002,0.002),
+                           math.sin(a)*0.003-0.005,
+                           random.randint(14,28), pc)
+
+            self.gesture = gesture
+
+            # 投射：任何手勢快速揮動都能拋出
             if spd > THROW_THRESH:
                 vx,vy = vel_xy
-                self.vx = vx*14; self.vy = vy*14
+                mult = 18 if gesture == 'point' else 14  # 比1拋更有力
+                self.vx = vx*mult; self.vy = vy*mult
                 self.state='flying'; self.fly_frames=0
                 self.no_hand_f = 0
-                ps.burst(self.x,self.y, 28, self.face_colors[0], speed=0.025, life=42)
+                ps.burst(self.x,self.y, 30, self.face_colors[0], speed=0.028, life=45)
             elif not detected:
                 self.no_hand_f += 1
                 if self.no_hand_f > 30:
@@ -473,12 +507,6 @@ def main():
                 label=hl[0].category_name if hl else 'Right'
                 hands[label]=lms
 
-            # 更新速度追蹤
-            for label,lms in hands.items():
-                if label in trackers:
-                    px,py=palm_center(lms)
-                    trackers[label].push(px,py)
-
             # 繪製手部骨架（低調紫色）
             for lms in hands.values():
                 draw_hand(frame,lms)
@@ -487,15 +515,21 @@ def main():
             for label in list(active_cubes.keys()):
                 cube = active_cubes[label]
                 if label in hands:
-                    lms=hands[label]
-                    px,py=palm_center(lms)
-                    op=is_open(lms)
-                    spd=trackers[label].speed()
-                    vel=trackers[label].vel()
-                    cube.update(px,py,True,op,spd,vel,ps)
+                    lms      = hands[label]
+                    px,py    = palm_center(lms)
+                    tip_x    = lms[8].x; tip_y = lms[8].y   # 食指尖
+                    gesture  = detect_gesture(lms)
+                    # 速度追蹤：比1用指尖速度，其他用掌心
+                    if gesture == 'point':
+                        trackers[label].push(tip_x, tip_y)
+                    else:
+                        trackers[label].push(px, py)
+                    spd = trackers[label].speed()
+                    vel = trackers[label].vel()
+                    cube.update(px,py,tip_x,tip_y,True,gesture,spd,vel,ps)
                     cube.draw(frame,px,py)
                 else:
-                    cube.update(cube.x,cube.y,False,False,0,(0,0),ps)
+                    cube.update(cube.x,cube.y,cube.x,cube.y,False,'fist',0,(0,0),ps)
                     cube.draw(frame,None,None)
                 # 方塊剛拋出 → 移交給 flying_cubes，立刻生成新的
                 if cube.state=='flying':
@@ -505,7 +539,7 @@ def main():
             # 更新飛行中的方塊（獨立物理，不跟手）
             still_flying=[]
             for fc in flying_cubes:
-                fc.update(fc.x,fc.y,False,False,0,(0,0),ps)
+                fc.update(fc.x,fc.y,fc.x,fc.y,False,'fist',0,(0,0),ps)
                 fc.draw(frame,None,None)
                 if fc.state!='idle':
                     still_flying.append(fc)
