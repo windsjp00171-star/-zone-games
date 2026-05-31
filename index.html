@@ -6,281 +6,341 @@
 <title>🎮 區域大挑戰</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
 <style>
-/* ── 基礎重設 ──────────────────────────────────────────────────── */
 *{box-sizing:border-box;margin:0;padding:0}
-
 :root{
-  --a:#FF6B6B;  --a2:#ee3e3e;
-  --b:#51CF66;  --b2:#2f9e44;
-  --c:#339AF0;  --c2:#1971c2;
-  --d:#FCC419;  --d2:#e67700;
+  --a:#FF6B6B;--a2:#ee3e3e;
+  --b:#51CF66;--b2:#2f9e44;
+  --c:#339AF0;--c2:#1971c2;
+  --d:#FCC419;--d2:#e67700;
 }
-
 body{
   font-family:'Fredoka One',cursive;
-  min-height:100vh;
-  display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
   background:radial-gradient(ellipse at top,#16213e,#0a0a1a);
-  overflow:hidden;
-  user-select:none;
+  overflow:hidden;user-select:none;
 }
 
-/* ── 星星背景 ─────────────────────────────────────────────────── */
+/* ── 星星背景 ─────────────────────────────────────────────── */
 #stars{position:fixed;inset:0;pointer-events:none;z-index:0}
-canvas{position:absolute;inset:0}
 
-/* ── 標題 ────────────────────────────────────────────────────── */
-#header{
-  position:relative;z-index:1;
-  padding:22px 0 10px;text-align:center;width:100%;
-}
-#title{
-  font-size:clamp(2rem,5vw,3.2rem);color:#fff;
+/* ── 共用 ─────────────────────────────────────────────────── */
+.layer{position:relative;z-index:1;width:100%}
+
+/* ── 標題列 ──────────────────────────────────────────────── */
+#header{padding:18px 0 8px;text-align:center}
+#title{font-size:clamp(1.8rem,4.5vw,3rem);color:#fff;
   text-shadow:3px 3px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
-  letter-spacing:3px;
-}
-#subtitle{
-  font-family:'Nunito',sans-serif;font-weight:800;
-  font-size:clamp(.85rem,2vw,1.05rem);
-  color:#adb5bd;margin-top:6px;letter-spacing:1px;
-}
+  letter-spacing:2px}
+#subtitle{font-family:'Nunito',sans-serif;font-weight:800;
+  font-size:clamp(.8rem,1.8vw,.95rem);color:#adb5bd;margin-top:4px}
 
-/* ── 區域 Grid ───────────────────────────────────────────────── */
+/* ── 畫面切換（state views）─────────────────────────────── */
+.view{display:none;flex:1;width:100%;flex-direction:column;align-items:center;justify-content:center}
+.view.active{display:flex}
+
+/* ═══════════════════ LOBBY view ════════════════════════════ */
 #grid{
-  position:relative;z-index:1;
   display:grid;grid-template-columns:1fr 1fr;
-  gap:clamp(12px,2vw,22px);
-  padding:0 clamp(12px,3vw,30px);
-  width:min(960px,98vw);flex:1;align-content:center;
+  gap:clamp(12px,2vw,20px);
+  padding:0 clamp(10px,2.5vw,28px);
+  width:min(940px,98vw);flex:1;align-content:center
 }
-
 .zone-card{
-  border-radius:28px;
-  padding:clamp(18px,3vw,36px) 16px;
-  display:flex;flex-direction:column;align-items:center;gap:10px;
-  position:relative;overflow:hidden;
+  border-radius:26px;padding:clamp(16px,3vw,34px) 14px;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
   border:5px solid rgba(0,0,0,.3);
-  box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 28px rgba(0,0,0,.45);
-  transition:transform .12s;
-  min-height:clamp(160px,28vh,260px);
+  box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 28px rgba(0,0,0,.4);
+  min-height:clamp(145px,26vh,240px);
   animation:float 4s ease-in-out infinite;
+  position:relative;overflow:hidden;
 }
-
+.zone-card::before{content:'';position:absolute;inset:0;border-radius:22px;
+  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);pointer-events:none}
 #zone-A{background:linear-gradient(145deg,var(--a),var(--a2));animation-delay:0s}
 #zone-B{background:linear-gradient(145deg,var(--b),var(--b2));animation-delay:-.9s}
 #zone-C{background:linear-gradient(145deg,var(--c),var(--c2));animation-delay:-1.8s}
 #zone-D{background:linear-gradient(145deg,var(--d),var(--d2));animation-delay:-2.7s}
-
-@keyframes float{
-  0%,100%{transform:translateY(0)}
-  50%     {transform:translateY(-6px)}
-}
-
-/* 卡片內光澤 */
-.zone-card::before{
-  content:'';position:absolute;inset:0;border-radius:24px;
-  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);
-  pointer-events:none;
-}
-
-.zone-emoji{font-size:clamp(2rem,5vw,3rem);line-height:1;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3))}
-
-.zone-letter{
-  font-size:clamp(2.2rem,6vw,4rem);color:rgba(255,255,255,.9);
-  text-shadow:3px 3px 0 rgba(0,0,0,.3);line-height:1;
-}
-
-.zone-count{
-  font-size:clamp(4rem,11vw,7.5rem);color:#fff;
-  text-shadow:4px 4px 0 rgba(0,0,0,.4);line-height:1;
-  will-change:transform;
-}
-
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.zone-emoji{font-size:clamp(1.8rem,4.5vw,2.8rem);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3))}
+.zone-letter{font-size:clamp(2rem,5.5vw,3.5rem);color:rgba(255,255,255,.9);
+  text-shadow:3px 3px 0 rgba(0,0,0,.3);line-height:1}
+.zone-count{font-size:clamp(3.5rem,9vw,6.5rem);color:#fff;
+  text-shadow:4px 4px 0 rgba(0,0,0,.4);line-height:1;will-change:transform}
 .zone-count.bump{animation:bump .38s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes bump{0%{transform:scale(1)}50%{transform:scale(1.38)}100%{transform:scale(1)}}
-
 .zone-card.pop{animation:pop .35s ease-out,float 4s ease-in-out infinite}
-@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06)}70%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.07)}70%{transform:scale(.96)}100%{transform:scale(1)}}
+.zone-tag{font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(.8rem,1.8vw,1rem);color:rgba(255,255,255,.9);
+  background:rgba(0,0,0,.22);padding:3px 14px;border-radius:999px}
 
-.zone-tag{
-  font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(.85rem,2vw,1.1rem);color:rgba(255,255,255,.9);
-  background:rgba(0,0,0,.22);padding:4px 16px;border-radius:999px;
-  letter-spacing:.5px;
+/* ═══════════════════ QUESTION view ════════════════════════ */
+#q-view{padding:0 24px;gap:16px}
+
+#q-text-box{
+  background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.15);
+  border-radius:24px;padding:clamp(18px,3vw,32px);
+  font-size:clamp(1.4rem,3.5vw,2.8rem);color:#fff;text-align:center;
+  max-width:900px;width:100%;
+  text-shadow:2px 2px 0 rgba(0,0,0,.5);line-height:1.35;
 }
 
-/* ── 狀態列 ──────────────────────────────────────────────────── */
-#statusbar{
-  position:relative;z-index:1;
-  display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;
-  padding:10px 22px;margin:14px 0;
-  background:rgba(0,0,0,.4);border-radius:999px;
+/* 倒數計時 */
+#countdown-wrap{display:flex;align-items:center;gap:14px}
+#countdown-num{font-size:clamp(3rem,7vw,5.5rem);color:#FCC419;
+  text-shadow:3px 3px 0 rgba(0,0,0,.5);min-width:80px;text-align:center}
+#countdown-bar-wrap{flex:1;max-width:400px;height:14px;background:rgba(255,255,255,.15);
+  border-radius:7px;overflow:hidden}
+#countdown-bar{height:100%;background:#FCC419;border-radius:7px;transition:width 1s linear}
+
+/* 選項區域（2×2）*/
+#q-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:clamp(10px,2vw,16px);width:min(860px,96vw)
+}
+.q-zone{border-radius:20px;padding:clamp(12px,2.5vw,22px) 18px;
+  display:flex;align-items:center;gap:14px;
+  border:4px solid rgba(0,0,0,.25);
+  box-shadow:0 6px 0 rgba(0,0,0,.3);
+  animation:float 4s ease-in-out infinite;
+}
+.qz-A{background:linear-gradient(135deg,var(--a),var(--a2));animation-delay:0s}
+.qz-B{background:linear-gradient(135deg,var(--b),var(--b2));animation-delay:-.5s}
+.qz-C{background:linear-gradient(135deg,var(--c),var(--c2));animation-delay:-1s}
+.qz-D{background:linear-gradient(135deg,var(--d),var(--d2));animation-delay:-1.5s}
+.q-zone-lbl{font-size:clamp(2rem,5vw,3.5rem);color:rgba(255,255,255,.9);
+  text-shadow:3px 3px 0 rgba(0,0,0,.3);flex-shrink:0;line-height:1}
+.q-zone-cnt{font-size:clamp(1rem,2.5vw,1.5rem);color:rgba(255,255,255,.85);
+  background:rgba(0,0,0,.2);padding:4px 12px;border-radius:999px;margin-left:auto}
+.q-option{font-size:clamp(.9rem,2vw,1.3rem);color:#fff;flex:1;
+  text-shadow:1px 1px 0 rgba(0,0,0,.4);line-height:1.25}
+
+/* ═══════════════════ REVEAL view ══════════════════════════ */
+#reveal-view{gap:20px;padding:0 24px}
+#reveal-answer{font-size:clamp(1.5rem,4vw,3rem);color:#fff;text-align:center;
+  text-shadow:3px 3px 0 rgba(0,0,0,.5)}
+#reveal-grid{display:grid;grid-template-columns:1fr 1fr;
+  gap:clamp(10px,2vw,16px);width:min(860px,96vw)}
+.rv-zone{border-radius:20px;padding:20px;text-align:center;
+  border:4px solid rgba(0,0,0,.25);box-shadow:0 6px 0 rgba(0,0,0,.3);transition:.3s}
+.rv-zone.correct{transform:scale(1.06);box-shadow:0 0 0 5px #fff,0 10px 0 rgba(0,0,0,.3);
+  animation:winner-pulse 1s ease-in-out infinite alternate}
+.rv-zone.wrong{opacity:.45;filter:grayscale(.5)}
+@keyframes winner-pulse{0%{box-shadow:0 0 0 5px #fff,0 8px 0 rgba(0,0,0,.3)}
+  100%{box-shadow:0 0 0 10px rgba(255,255,255,.5),0 8px 0 rgba(0,0,0,.3)}}
+.rv-lbl{font-size:clamp(2rem,5vw,3.5rem);color:rgba(255,255,255,.9);
+  text-shadow:3px 3px 0 rgba(0,0,0,.3)}
+.rv-count{font-size:clamp(2.5rem,6vw,4.5rem);color:#fff;
+  text-shadow:4px 4px 0 rgba(0,0,0,.4)}
+.rv-tag{font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:clamp(.8rem,1.8vw,1rem);color:rgba(255,255,255,.8)}
+
+/* ═══════════════════ BOARD view ════════════════════════════ */
+#board-view{gap:20px;padding:0 40px}
+#board-title{font-size:clamp(2rem,5vw,3.5rem);color:#fff;
+  text-shadow:3px 3px 0 #000;text-align:center}
+#board-rows{width:min(700px,90vw);display:flex;flex-direction:column;gap:14px}
+.board-row{background:rgba(255,255,255,.08);border-radius:18px;
+  padding:18px 24px;display:flex;align-items:center;gap:16px;
+  border:3px solid rgba(255,255,255,.12)}
+.board-row.rank1{background:rgba(252,196,25,.15);border-color:var(--d);
+  box-shadow:0 0 20px rgba(252,196,25,.3)}
+.br-rank{font-size:2rem;width:44px;text-align:center}
+.br-color{width:22px;height:22px;border-radius:6px;flex-shrink:0}
+.br-name{flex:1;font-size:1.2rem;color:#fff}
+.br-score{font-size:2rem;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.br-bar-wrap{width:160px;height:12px;background:rgba(255,255,255,.12);border-radius:6px;overflow:hidden}
+.br-bar{height:100%;border-radius:6px;transition:width .6s}
+
+/* ── 狀態列 ──────────────────────────────────────────────── */
+#statusbar{z-index:1;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;
+  padding:8px 20px;margin-bottom:14px;
+  background:rgba(0,0,0,.38);border-radius:999px;
   font-family:'Nunito',sans-serif;font-weight:800;
-  font-size:clamp(.8rem,2vw,.95rem);color:#ced4da;
-}
+  font-size:clamp(.75rem,1.8vw,.9rem);color:#ced4da}
+#ws-dot{width:11px;height:11px;border-radius:50%;background:#ef4444;transition:.3s;flex-shrink:0}
+#ws-dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.sb{background:rgba(255,255,255,.1);padding:3px 12px;border-radius:999px}
 
-#dot{width:12px;height:12px;border-radius:50%;background:#868e96;transition:background .3s,box-shadow .3s;flex-shrink:0}
-#dot.online {background:#51CF66;box-shadow:0 0 10px #51CF66}
-#dot.offline{background:#ff6b6b}
-
-.badge{background:rgba(255,255,255,.1);padding:3px 14px;border-radius:999px}
-
-/* ── 慶祝粒子（純 CSS 彩帶）─────────────────────────────────── */
-.confetti{
-  position:fixed;top:-10px;pointer-events:none;z-index:99;
-  width:10px;height:24px;border-radius:3px;opacity:0;
-  animation:fall 2s ease-in forwards;
-}
-@keyframes fall{
-  0%  {opacity:1;transform:translateY(0) rotate(0deg)}
-  100%{opacity:0;transform:translateY(110vh) rotate(720deg)}
-}
+/* ── 彩帶 ─────────────────────────────────────────────────── */
+.confetti{position:fixed;top:-14px;pointer-events:none;z-index:99;border-radius:3px;opacity:0;animation:fall 2.2s ease-in forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(110vh) rotate(720deg)}}
 </style>
 </head>
 <body>
 
-<!-- 星星 canvas -->
 <canvas id="stars"></canvas>
 
-<div id="header">
+<div id="header" class="layer">
   <div id="title">🎮 區域大挑戰</div>
-  <div id="subtitle">站到指定區域 &mdash; Zone Challenge!</div>
+  <div id="subtitle" id="subtitle">Zone Challenge</div>
 </div>
 
-<div id="grid">
-  <div class="zone-card" id="zone-A">
-    <div class="zone-emoji">🔴</div>
-    <div class="zone-letter">A</div>
-    <div class="zone-count" id="count-A">0</div>
-    <div class="zone-tag">紅區</div>
-  </div>
-  <div class="zone-card" id="zone-B">
-    <div class="zone-emoji">🟢</div>
-    <div class="zone-letter">B</div>
-    <div class="zone-count" id="count-B">0</div>
-    <div class="zone-tag">綠區</div>
-  </div>
-  <div class="zone-card" id="zone-C">
-    <div class="zone-emoji">🔵</div>
-    <div class="zone-letter">C</div>
-    <div class="zone-count" id="count-C">0</div>
-    <div class="zone-tag">藍區</div>
-  </div>
-  <div class="zone-card" id="zone-D">
-    <div class="zone-emoji">🟡</div>
-    <div class="zone-letter">D</div>
-    <div class="zone-count" id="count-D">0</div>
-    <div class="zone-tag">黃區</div>
+<!-- LOBBY -->
+<div id="lobby-view" class="view layer">
+  <div id="grid">
+    <div class="zone-card" id="zone-A"><div class="zone-emoji">🔴</div><div class="zone-letter">A</div><div class="zone-count" id="cnt-A">0</div><div class="zone-tag">紅區</div></div>
+    <div class="zone-card" id="zone-B"><div class="zone-emoji">🟢</div><div class="zone-letter">B</div><div class="zone-count" id="cnt-B">0</div><div class="zone-tag">綠區</div></div>
+    <div class="zone-card" id="zone-C"><div class="zone-emoji">🔵</div><div class="zone-letter">C</div><div class="zone-count" id="cnt-C">0</div><div class="zone-tag">藍區</div></div>
+    <div class="zone-card" id="zone-D"><div class="zone-emoji">🟡</div><div class="zone-letter">D</div><div class="zone-count" id="cnt-D">0</div><div class="zone-tag">黃區</div></div>
   </div>
 </div>
 
-<div id="statusbar">
-  <div id="dot"></div>
-  <span id="conn-label">連接中…</span>
-  <span class="badge" id="total-badge">總計 0 人</span>
-  <span class="badge" id="fps-badge">FPS —</span>
-  <span class="badge" id="mode-badge">—</span>
+<!-- QUESTION -->
+<div id="q-view" class="view layer">
+  <div id="q-text-box">載入題目中…</div>
+  <div id="countdown-wrap">
+    <div id="countdown-num">—</div>
+    <div id="countdown-bar-wrap"><div id="countdown-bar" style="width:100%"></div></div>
+  </div>
+  <div id="q-grid">
+    <div class="q-zone qz-A" id="qz-A"><div class="q-zone-lbl">A</div><div class="q-option" id="qo-A">—</div><div class="q-zone-cnt" id="qc-A">0</div></div>
+    <div class="q-zone qz-B" id="qz-B"><div class="q-zone-lbl">B</div><div class="q-option" id="qo-B">—</div><div class="q-zone-cnt" id="qc-B">0</div></div>
+    <div class="q-zone qz-C" id="qz-C"><div class="q-zone-lbl">C</div><div class="q-option" id="qo-C">—</div><div class="q-zone-cnt" id="qc-C">0</div></div>
+    <div class="q-zone qz-D" id="qz-D"><div class="q-zone-lbl">D</div><div class="q-option" id="qo-D">—</div><div class="q-zone-cnt" id="qc-D">0</div></div>
+  </div>
+</div>
+
+<!-- REVEAL -->
+<div id="reveal-view" class="view layer">
+  <div id="reveal-answer">正確答案：<span id="reveal-ans-label">—</span></div>
+  <div id="reveal-grid">
+    <div class="rv-zone qz-A" id="rv-A"><div class="rv-lbl">A</div><div class="rv-count" id="rvc-A">0</div><div class="rv-tag">紅區</div></div>
+    <div class="rv-zone qz-B" id="rv-B"><div class="rv-lbl">B</div><div class="rv-count" id="rvc-B">0</div><div class="rv-tag">綠區</div></div>
+    <div class="rv-zone qz-C" id="rv-C"><div class="rv-lbl">C</div><div class="rv-count" id="rvc-C">0</div><div class="rv-tag">藍區</div></div>
+    <div class="rv-zone qz-D" id="rv-D"><div class="rv-lbl">D</div><div class="rv-count" id="rvc-D">0</div><div class="rv-tag">黃區</div></div>
+  </div>
+</div>
+
+<!-- BOARD -->
+<div id="board-view" class="view layer">
+  <div id="board-title">🏆 最終積分榜</div>
+  <div id="board-rows"></div>
+</div>
+
+<div id="statusbar" class="layer">
+  <div id="ws-dot"></div>
+  <span id="ws-label">連接中…</span>
+  <span class="sb" id="sb-q"></span>
+  <span class="sb" id="sb-total">0 人</span>
+  <span class="sb" id="sb-fps"></span>
+  <span class="sb" id="sb-mode"></span>
 </div>
 
 <script>
-/* ── 星星背景 ─────────────────────────────────────────────── */
-(function(){
-  const c=document.getElementById('stars');
-  const ctx=c.getContext('2d');
-  const stars=[];
-  function resize(){c.width=innerWidth;c.height=innerHeight}
-  resize(); window.addEventListener('resize',resize);
-  for(let i=0;i<160;i++){
-    stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+.3,a:Math.random()*2*Math.PI,s:Math.random()*.015+.005});
-  }
-  function draw(){
-    ctx.clearRect(0,0,c.width,c.height);
-    stars.forEach(s=>{
-      s.a+=s.s;
-      const t=(Math.sin(s.a)+1)/2;
-      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${.25+t*.6})`;ctx.fill();
-    });
-    requestAnimationFrame(draw);
-  }
-  draw();
+/* ── 星星 ────────────────────────────────────────────────── */
+(()=>{
+  const c=document.getElementById('stars'),ctx=c.getContext('2d'),stars=[];
+  const resize=()=>{c.width=innerWidth;c.height=innerHeight};resize();addEventListener('resize',resize);
+  for(let i=0;i<180;i++) stars.push({x:Math.random(),y:Math.random(),r:.3+Math.random()*1.4,a:Math.random()*Math.PI*2,s:.004+Math.random()*.012});
+  (function draw(){ctx.clearRect(0,0,c.width,c.height);stars.forEach(s=>{s.a+=s.s;const t=(Math.sin(s.a)+1)/2;ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${.2+t*.6})`;ctx.fill()});requestAnimationFrame(draw)})();
 })();
 
-/* ── 彩帶噴射 ─────────────────────────────────────────────── */
-const COLORS=['#FF6B6B','#51CF66','#339AF0','#FCC419','#f06292','#a78bfa'];
-function burst(count){
-  for(let i=0;i<count;i++){
-    const el=document.createElement('div');
-    el.className='confetti';
-    el.style.cssText=`
-      left:${20+Math.random()*60}%;
-      background:${COLORS[Math.random()*COLORS.length|0]};
-      animation-duration:${1.5+Math.random()}s;
-      animation-delay:${Math.random()*.3}s;
-      width:${8+Math.random()*10}px;
-      height:${14+Math.random()*18}px;
-    `;
-    document.body.appendChild(el);
-    el.addEventListener('animationend',()=>el.remove());
+/* ── 彩帶 ────────────────────────────────────────────────── */
+const CC=['#FF6B6B','#51CF66','#339AF0','#FCC419','#f06292','#a78bfa'];
+function burst(n){for(let i=0;i<n;i++){const e=document.createElement('div');e.className='confetti';e.style.cssText=`left:${10+Math.random()*80}%;background:${CC[Math.random()*CC.length|0]};animation-duration:${1.4+Math.random()*.9}s;animation-delay:${Math.random()*.35}s;width:${8+Math.random()*10}px;height:${14+Math.random()*18}px`;document.body.appendChild(e);e.addEventListener('animationend',()=>e.remove())}}
+
+/* ── 狀態 ────────────────────────────────────────────────── */
+let prev={A:0,B:0,C:0,D:0}, curState='', qTimeLimit=20;
+const ZONE_N={A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
+const ZONE_C={A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
+
+function showView(name){
+  ['lobby','q','reveal','board'].forEach(v=>{
+    document.getElementById(v+'-view').classList.toggle('active', v===name);
+  });
+}
+
+function renderLobby(s){
+  const counts=s.counts||{};
+  for(const z of ['A','B','C','D']){
+    const n=counts[z]||0, old=prev[z];
+    prev[z]=n;
+    const el=document.getElementById('cnt-'+z);
+    el.textContent=n;
+    if(n!==old){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');el.addEventListener('animationend',()=>el.classList.remove('bump'),{once:true})}
+    if(n>0&&old===0){const c=document.getElementById('zone-'+z);c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');burst(12);c.addEventListener('animationend',()=>c.classList.remove('pop'),{once:true})}
   }
 }
 
-/* ── 區域狀態 ─────────────────────────────────────────────── */
-const prev={A:0,B:0,C:0,D:0};
-
-function updateZone(zone,newCount){
-  const old=prev[zone];
-  prev[zone]=newCount;
-  const numEl=document.getElementById(`count-${zone}`);
-  const card =document.getElementById(`zone-${zone}`);
-  numEl.textContent=newCount;
-
-  if(newCount!==old){
-    numEl.classList.remove('bump');
-    void numEl.offsetWidth;
-    numEl.classList.add('bump');
-    numEl.addEventListener('animationend',()=>numEl.classList.remove('bump'),{once:true});
+function renderQuestion(s){
+  const q=s.question||{}, opts=q.options||{}, counts=s.counts||{};
+  document.getElementById('q-text-box').textContent=q.text||'—';
+  for(const z of ['A','B','C','D']){
+    document.getElementById('qo-'+z).textContent=opts[z]||'—';
+    document.getElementById('qc-'+z).textContent=`${counts[z]||0} 人`;
   }
-  if(newCount>0&&old===0){
-    card.classList.remove('pop');
-    void card.offsetWidth;
-    card.classList.add('pop');
-    burst(18);
-    card.addEventListener('animationend',()=>card.classList.remove('pop'),{once:true});
-  }
+  const t=s.countdown??0, lim=q.time||20;
+  document.getElementById('countdown-num').textContent=t;
+  document.getElementById('countdown-num').style.color=t<=5?'#ef4444':'#FCC419';
+  document.getElementById('countdown-bar').style.width=`${Math.max(0,t/lim*100)}%`;
+  document.getElementById('countdown-bar').style.background=t<=5?'#ef4444':'#FCC419';
 }
 
-/* ── WebSocket ────────────────────────────────────────────── */
-const dot      =document.getElementById('dot');
-const connLabel=document.getElementById('conn-label');
-const totalBdg =document.getElementById('total-badge');
-const fpsBdg   =document.getElementById('fps-badge');
-const modeBdg  =document.getElementById('mode-badge');
+function renderReveal(s){
+  const ri=s.round_info||{}, ans=ri.answer||'', counts=ri.counts||ri.zone_counts||{};
+  document.getElementById('reveal-ans-label').textContent=ans?`${ans} ${ZONE_N[ans]}`:'—';
+  for(const z of ['A','B','C','D']){
+    document.getElementById('rvc-'+z).textContent=counts[z]??'0';
+    const el=document.getElementById('rv-'+z);
+    el.className='rv-zone qz-'+z+(z===ans?' correct':' wrong');
+  }
+  if(ans) burst(35);
+}
 
+function renderBoard(s){
+  const scores=s.scores||{};
+  const rows=[...['A','B','C','D']].sort((a,b)=>(scores[b]||0)-(scores[a]||0));
+  const maxSc=Math.max(1,...Object.values(scores));
+  const medals=['🥇','🥈','🥉','4️⃣'];
+  document.getElementById('board-rows').innerHTML=rows.map((z,i)=>{
+    const sc=scores[z]||0;
+    return `<div class="board-row${i===0?' rank1':''}">
+      <div class="br-rank">${medals[i]}</div>
+      <div class="br-color" style="background:${ZONE_C[z]}"></div>
+      <div class="br-name">${z} ${ZONE_N[z]}</div>
+      <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${ZONE_C[z]}"></div></div>
+      <div class="br-score">${sc}</div>
+    </div>`;
+  }).join('');
+  burst(50);
+}
+
+function render(s){
+  const st=s.state||'lobby';
+
+  // 標題副標
+  const subs={lobby:'站到你的區域！',question:`第 ${(s.q_idx??0)+1} 題 / 共 ${s.total_q||0} 題`,reveal:'答案揭曉！',board:'遊戲結束 🎉'};
+  document.getElementById('subtitle').textContent=subs[st]||'';
+
+  if(st!==curState){
+    curState=st;
+    showView({'lobby':'lobby','question':'q','reveal':'reveal','board':'board'}[st]||'lobby');
+  }
+
+  if(st==='lobby')   renderLobby(s);
+  if(st==='question') renderQuestion(s);
+  if(st==='reveal')   renderReveal(s);
+  if(st==='board')    renderBoard(s);
+
+  // 狀態列
+  const total=Object.values(s.counts||{}).reduce((a,b)=>a+b,0);
+  document.getElementById('sb-q').textContent   = s.total_q>0?`Q${(s.q_idx??-1)+1}/${s.total_q}`:'';
+  document.getElementById('sb-total').textContent=`👥 ${total} 人`;
+  document.getElementById('sb-fps').textContent  = s.fps?`⚡${s.fps}fps`:'';
+  document.getElementById('sb-mode').textContent = s.mode==='demo'?'🎬 DEMO':s.mode==='live'?'📷 LIVE':'';
+}
+
+/* ── WebSocket ───────────────────────────────────────────── */
 function connect(){
   const ws=new WebSocket('ws://localhost:8765');
-
-  ws.onopen=()=>{
-    dot.className='online';
-    connLabel.textContent='已連接 ✓';
-  };
-
-  ws.onmessage=(e)=>{
-    const d=JSON.parse(e.data);
-    Object.entries(d.counts).forEach(([z,c])=>updateZone(z,c));
-    totalBdg.textContent=`👥 ${d.total??0} 人`;
-    fpsBdg.textContent  =`⚡ ${d.fps} fps`;
-    modeBdg.textContent =d.mode==='demo'?'🎬 DEMO':'📷 LIVE';
-  };
-
-  ws.onclose=()=>{
-    dot.className='offline';
-    connLabel.textContent='已斷線，重連中…';
-    setTimeout(connect,3000);
-  };
+  ws.onopen=()=>{document.getElementById('ws-dot').className='on';document.getElementById('ws-label').textContent='已連接 ✓'};
+  ws.onmessage=e=>render(JSON.parse(e.data));
+  ws.onclose=()=>{document.getElementById('ws-dot').className='';document.getElementById('ws-label').textContent='斷線，重連中…';setTimeout(connect,3000)};
   ws.onerror=()=>ws.close();
 }
 connect();
+showView('lobby');
 </script>
 </body>
 </html>

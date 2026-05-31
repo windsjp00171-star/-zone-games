@@ -1,13 +1,12 @@
 """
-zone_server.py — 區域偵測 WebSocket 伺服器
+zone_server.py — 區域體感遊戲伺服器
 
-啟動後在 ws://localhost:8765 推送即時區域資料，
-瀏覽器開啟同資料夾的 index.html 即可看到卡通介面。
+  python zone_server.py           ← 相機模式
+  python zone_server.py --demo    ← 無相機測試
 
-  python zone_server.py           ← 相機模式（需連接相機）
-  python zone_server.py --demo    ← 合成測試，無需相機
-
-需要：pip install websockets
+WebSocket：ws://localhost:8765
+  大螢幕開啟 index.html
+  主持人開啟 host.html
 """
 
 import sys, os, math, time, threading, asyncio, json, urllib.request
@@ -40,6 +39,7 @@ ZONES = {
     'C': (0.0, 0.5, 0.5, 1.0),
     'D': (0.5, 0.5, 1.0, 1.0),
 }
+ZONE_LABELS = {'A': '紅區', 'B': '綠區', 'C': '藍區', 'D': '黃區'}
 
 def get_zone(x, y):
     for name, (x1, y1, x2, y2) in ZONES.items():
@@ -47,13 +47,166 @@ def get_zone(x, y):
             return name
     return None
 
-# ── 全域共享狀態 ──────────────────────────────────────────────────────────────
+# ── 遊戲引擎 ──────────────────────────────────────────────────────────────────
 
-_state   = {'counts': {z: 0 for z in ZONES}, 'fps': 0.0, 'mode': 'live'}
+class GameEngine:
+    DEFAULT_TIME = 20   # 每題預設秒數
+
+    def __init__(self):
+        self.questions   = []         # [{text, options:{A,B,C,D}, answer, time}]
+        self.q_idx       = -1
+        self.state       = 'lobby'    # lobby / question / reveal / board
+        self.countdown   = 0
+        self.counts      = {z: 0 for z in ZONES}
+        self.scores      = {z: 0 for z in ZONES}   # 累計分數
+        self.round_info  = {}         # 每題結果
+        self._ticker     = None       # asyncio Task
+
+    # ── 快照（廣播給所有 client）──────────────────────────────────────────────
+
+    def snapshot(self):
+        q = self.questions[self.q_idx] if 0 <= self.q_idx < len(self.questions) else None
+        return {
+            'state':      self.state,
+            'q_idx':      self.q_idx,
+            'total_q':    len(self.questions),
+            'question':   q,
+            'countdown':  self.countdown,
+            'counts':     self.counts,
+            'scores':     self.scores,
+            'round_info': self.round_info,
+        }
+
+    # ── 處理主持人指令 ────────────────────────────────────────────────────────
+
+    async def handle(self, data: dict, broadcast):
+        cmd = data.get('cmd', '')
+
+        if cmd == 'add_q':
+            self.questions.append({
+                'text':    data.get('text', '（未填題目）'),
+                'options': data.get('options', {'A':'','B':'','C':'','D':''}),
+                'answer':  data.get('answer', 'A'),
+                'time':    int(data.get('time', self.DEFAULT_TIME)),
+            })
+
+        elif cmd == 'del_q':
+            idx = data.get('idx', -1)
+            if 0 <= idx < len(self.questions):
+                self.questions.pop(idx)
+                if self.q_idx >= len(self.questions):
+                    self.q_idx = len(self.questions) - 1
+
+        elif cmd == 'edit_q':
+            idx = data.get('idx', -1)
+            if 0 <= idx < len(self.questions):
+                q = self.questions[idx]
+                q['text']    = data.get('text',    q['text'])
+                q['options'] = data.get('options', q['options'])
+                q['answer']  = data.get('answer',  q['answer'])
+                q['time']    = int(data.get('time', q['time']))
+
+        elif cmd == 'start':
+            if not self.questions:
+                return
+            self.q_idx  = 0
+            self.scores = {z: 0 for z in ZONES}
+            self.round_info = {}
+            await self._show_question(broadcast)
+            return
+
+        elif cmd == 'next':
+            if self._ticker: self._ticker.cancel()
+            nxt = self.q_idx + 1
+            if nxt < len(self.questions):
+                self.q_idx = nxt
+                await self._show_question(broadcast)
+                return
+            else:
+                self.state = 'board'
+
+        elif cmd == 'reveal':
+            if self.state == 'question':
+                if self._ticker: self._ticker.cancel()
+                await self._do_reveal(broadcast)
+                return
+
+        elif cmd == 'board':
+            if self._ticker: self._ticker.cancel()
+            self.state = 'board'
+
+        elif cmd == 'lobby':
+            if self._ticker: self._ticker.cancel()
+            self.state = 'lobby'
+
+        elif cmd == 'reset':
+            if self._ticker: self._ticker.cancel()
+            self.__init__()
+
+        elif cmd == 'set_time':
+            self.DEFAULT_TIME = int(data.get('time', 20))
+
+        await broadcast(json.dumps(self.snapshot()))
+
+    # ── 內部：顯示題目 ────────────────────────────────────────────────────────
+
+    async def _show_question(self, broadcast):
+        self.state      = 'question'
+        self.round_info = {}
+        q = self.questions[self.q_idx]
+        self.countdown  = q['time']
+        await broadcast(json.dumps(self.snapshot()))
+        self._ticker = asyncio.get_event_loop().create_task(
+            self._tick(broadcast))
+
+    async def _tick(self, broadcast):
+        while self.countdown > 0 and self.state == 'question':
+            await asyncio.sleep(1)
+            self.countdown -= 1
+            await broadcast(json.dumps(self.snapshot()))
+        if self.state == 'question':
+            await self._do_reveal(broadcast)
+
+    # ── 內部：公布答案 ────────────────────────────────────────────────────────
+
+    async def _do_reveal(self, broadcast):
+        if self._ticker: self._ticker.cancel()
+        q   = self.questions[self.q_idx]
+        ans = q['answer']
+        correct = self.counts.get(ans, 0)
+        wrong   = sum(v for k, v in self.counts.items() if k != ans)
+        self.scores[ans]  += correct
+        self.round_info = {
+            'answer':  ans,
+            'correct': correct,
+            'wrong':   wrong,
+            'counts':  dict(self.counts),
+        }
+        self.state = 'reveal'
+        await broadcast(json.dumps(self.snapshot()))
+
+    # ── 更新人數（由偵測執行緒呼叫）─────────────────────────────────────────
+
+    def update_counts(self, counts: dict):
+        self.counts = counts
+
+
+# ── 全域狀態 ──────────────────────────────────────────────────────────────────
+
+game     = GameEngine()
 _clients = set()
-_loop    = None            # 主 asyncio 事件迴圈（在 camera_thread 裡廣播用）
+_loop    = None
 
-# ── 相機 / 偵測執行緒 ─────────────────────────────────────────────────────────
+# ── 廣播 ──────────────────────────────────────────────────────────────────────
+
+async def broadcast(message: str):
+    dead = set()
+    for ws in list(_clients):
+        try:    await ws.send(message)
+        except: dead.add(ws)
+    _clients.difference_update(dead)
+
+# ── 偵測執行緒 ────────────────────────────────────────────────────────────────
 
 def open_camera():
     for i in range(4):
@@ -68,19 +221,16 @@ def open_camera():
             cap.release()
     return None
 
-def camera_thread(demo: bool):
-    global _state, _loop
-
+def detection_thread(demo: bool):
     vision  = mp_tasks.vision
     options = vision.PoseLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=MODEL_PATH),
         running_mode=vision.RunningMode.VIDEO,
-        num_poses=5,
-        min_pose_detection_confidence=0.5,
-        min_pose_presence_confidence=0.5,
-        min_tracking_confidence=0.5,
+        num_poses=10,
+        min_pose_detection_confidence=0.45,
+        min_pose_presence_confidence=0.45,
+        min_tracking_confidence=0.45,
     )
-
     cap = None
     if not demo:
         cap = open_camera()
@@ -88,9 +238,9 @@ def camera_thread(demo: bool):
             print("找不到相機，改用 demo 模式")
             demo = True
 
-    prev_time = time.time()
-    frame_ts  = 0
-    t_demo    = 0.0
+    prev_t   = time.time()
+    frame_ts = 0
+    t_demo   = 0.0
 
     with vision.PoseLandmarker.create_from_options(options) as detector:
         while True:
@@ -98,11 +248,11 @@ def camera_thread(demo: bool):
 
             if demo:
                 t_demo += 0.05
-                demo_people = [
-                    (0.5 + 0.38*math.sin(t_demo),        0.5 + 0.38*math.cos(t_demo)),
-                    (0.5 + 0.30*math.sin(t_demo*0.7+2),  0.5 + 0.30*math.cos(t_demo*0.7+2)),
+                people = [
+                    (0.5+0.38*math.sin(t_demo),       0.5+0.38*math.cos(t_demo)),
+                    (0.5+0.30*math.sin(t_demo*0.7+2), 0.5+0.30*math.cos(t_demo*0.7+2)),
                 ]
-                for fx, fy in demo_people:
+                for fx, fy in people:
                     z = get_zone(fx, fy)
                     if z: counts[z] += 1
                 time.sleep(0.033)
@@ -110,81 +260,75 @@ def camera_thread(demo: bool):
                 ret, frame = cap.read()
                 if not ret: break
                 frame = cv2.flip(frame, 1)
-                fh, fw = frame.shape[:2]
-
                 rgb    = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 frame_ts += 33
                 result = detector.detect_for_video(mp_img, frame_ts)
-
                 for pose_lms in result.pose_landmarks:
                     lhip = pose_lms[23]; rhip = pose_lms[24]
                     hx = (lhip.x + rhip.x) / 2
                     hy = (lhip.y + rhip.y) / 2
-                    z = get_zone(hx, hy)
+                    z  = get_zone(hx, hy)
                     if z: counts[z] += 1
 
-            now = time.time()
-            fps = 1.0 / max(now - prev_time, 1e-6)
-            prev_time = now
+            game.update_counts(counts)
 
-            _state = {
-                'counts': counts,
-                'fps':    round(fps, 1),
-                'mode':   'demo' if demo else 'live',
-                'total':  sum(counts.values()),
-            }
+            now = time.time()
+            fps = 1.0 / max(now - prev_t, 1e-6)
+            prev_t = now
 
             if _loop and _clients:
-                msg = json.dumps(_state)
-                asyncio.run_coroutine_threadsafe(_broadcast(msg), _loop)
+                snap = game.snapshot()
+                snap['fps']  = round(fps, 1)
+                snap['mode'] = 'demo' if demo else 'live'
+                asyncio.run_coroutine_threadsafe(
+                    broadcast(json.dumps(snap)), _loop)
 
     if cap: cap.release()
 
-# ── WebSocket 伺服器 ──────────────────────────────────────────────────────────
-
-async def _broadcast(message: str):
-    if not _clients: return
-    dead = set()
-    for ws in list(_clients):
-        try:
-            await ws.send(message)
-        except Exception:
-            dead.add(ws)
-    _clients.difference_update(dead)
+# ── WebSocket handler ─────────────────────────────────────────────────────────
 
 async def ws_handler(websocket):
     _clients.add(websocket)
-    n = len(_clients)
-    print(f"瀏覽器連接  (共 {n} 個)")
+    print(f"用戶端連接  (共 {len(_clients)} 個)")
+    # 立刻推送目前狀態
+    await websocket.send(json.dumps(game.snapshot()))
     try:
-        # 立刻推送一次目前狀態
-        await websocket.send(json.dumps(_state))
-        await websocket.wait_closed()
+        async for raw in websocket:
+            try:
+                data = json.loads(raw)
+                await game.handle(data, broadcast)
+            except Exception as e:
+                print(f"指令錯誤：{e}")
+    except websockets.exceptions.ConnectionClosed:
+        pass
     finally:
         _clients.discard(websocket)
-        print(f"瀏覽器斷線  (剩 {len(_clients)} 個)")
+        print(f"用戶端斷線  (剩 {len(_clients)} 個)")
+
+# ── 主程式 ────────────────────────────────────────────────────────────────────
 
 async def main_async(demo: bool):
     global _loop
     _loop = asyncio.get_event_loop()
 
-    t = threading.Thread(target=camera_thread, args=(demo,), daemon=True)
+    t = threading.Thread(target=detection_thread, args=(demo,), daemon=True)
     t.start()
 
-    print("─" * 50)
-    print("  WebSocket：ws://localhost:8765")
-    print("  瀏覽器開啟  index.html  即可查看介面")
-    print("  Ctrl+C 停止伺服器")
-    print("─" * 50)
+    print("─" * 52)
+    print("  WebSocket  →  ws://localhost:8765")
+    print("  大螢幕     →  開啟 index.html")
+    print("  主持人     →  開啟 host.html")
+    print("  Ctrl+C 停止")
+    print("─" * 52)
 
     async with ws_serve(ws_handler, "localhost", 8765):
-        await asyncio.Future()   # 永久運行
+        await asyncio.Future()
 
 def main():
     demo = '--demo' in sys.argv
     ensure_model()
-    print("Demo 模式" if demo else "相機模式")
+    print("DEMO 模式" if demo else "相機模式")
     try:
         asyncio.run(main_async(demo))
     except KeyboardInterrupt:
