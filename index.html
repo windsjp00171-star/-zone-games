@@ -182,6 +182,14 @@ body{
   color:rgba(255,255,255,.45);letter-spacing:2px;margin-bottom:-4px;
 }
 
+/* ── 題目圖片 ─────────────────────────────────────────────── */
+#q-img-wrap{
+  display:none;max-height:28vh;width:min(680px,90vw);
+  border-radius:16px;overflow:hidden;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);flex-shrink:0;
+}
+#q-img{width:100%;max-height:28vh;object-fit:contain;background:rgba(0,0,0,.3)}
+
 /* ── 緊迫脈衝（最後 5 秒）───────────────────────────────── */
 @keyframes urgent-pulse{0%,100%{background:rgba(239,68,68,.0)}50%{background:rgba(239,68,68,.18)}}
 #q-view.urgent{animation:urgent-pulse .65s ease-in-out infinite}
@@ -222,6 +230,7 @@ body{
 <!-- QUESTION -->
 <div id="q-view" class="view layer">
   <div id="q-badge">Q<span id="q-num">1</span> / <span id="q-total">?</span></div>
+  <div id="q-img-wrap"><img id="q-img" src="" alt="" onerror="this.parentElement.style.display='none'"></div>
   <div id="q-text-box">載入題目中…</div>
   <div id="countdown-wrap">
     <div id="countdown-num">—</div>
@@ -350,6 +359,10 @@ function renderQuestion(s){
   document.getElementById('q-num').textContent=(s.q_idx??0)+1;
   document.getElementById('q-total').textContent=s.total_q||'?';
   document.getElementById('q-text-box').textContent=q.text||'—';
+  // 圖片
+  const imgWrap=document.getElementById('q-img-wrap'), imgEl=document.getElementById('q-img');
+  if(q.image){ imgEl.src=q.image; imgWrap.style.display='block'; }
+  else        { imgWrap.style.display='none'; imgEl.src=''; }
   for(const z of ['A','B','C','D']){
     document.getElementById('qo-'+z).textContent=opts[z]||'—';
     document.getElementById('qc-'+z).textContent=`${counts[z]||0} 人`;

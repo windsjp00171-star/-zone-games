@@ -94,6 +94,7 @@ class GameEngine:
                 'options': data.get('options', {'A':'','B':'','C':'','D':''}),
                 'answer':  data.get('answer', 'A'),
                 'time':    int(data.get('time', self.DEFAULT_TIME)),
+                'image':   data.get('image', ''),
             })
 
         elif cmd == 'del_q':
@@ -111,6 +112,7 @@ class GameEngine:
                 q['options'] = data.get('options', q['options'])
                 q['answer']  = data.get('answer',  q['answer'])
                 q['time']    = int(data.get('time', q['time']))
+                q['image']   = data.get('image',   q.get('image', ''))
 
         elif cmd == 'start':
             if not self.questions:

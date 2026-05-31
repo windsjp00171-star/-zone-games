@@ -160,6 +160,13 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
     <label>作答時間（秒）</label>
     <input id="f-time" type="number" value="20" min="5" max="120" style="width:100px">
 
+    <label>題目圖片（選填，貼上圖片網址）</label>
+    <input id="f-img" type="url" placeholder="https://…" oninput="previewImg(this.value)">
+    <div id="f-img-preview" style="display:none;margin-top:6px">
+      <img id="f-img-el" style="max-height:120px;width:100%;object-fit:contain;border-radius:8px;background:#0f172a"
+           onerror="document.getElementById('f-img-preview').style.display='none'">
+    </div>
+
     <button class="btn btn-add" onclick="addQuestion()">新增題目</button>
   </div>
 
@@ -184,6 +191,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
   <button class="ctrl-btn btn-board"  id="btn-board"  onclick="send({cmd:'board'})"  disabled>🏆 顯示積分榜</button>
   <button class="ctrl-btn btn-lobby"  onclick="send({cmd:'lobby'})">⬅ 回大廳</button>
   <button class="ctrl-btn btn-reset"  onclick="confirmReset()">🔄 重置遊戲</button>
+  <button class="ctrl-btn" id="btn-demo" style="background:#7c3aed;color:#fff" onclick="toggleAutoDemo()">🎬 自動示範模式</button>
 
   <!-- 本題結果 -->
   <div id="round-result">
@@ -287,6 +295,15 @@ function render(){
   // 活動設定同步
   if(s.config) syncConfigInputs(s.config);
 
+  // 自動示範模式邏輯
+  if(autoDemo){
+    if(s.state==='reveal' && !autoDemoTimer){
+      autoDemoTimer=setTimeout(()=>{ autoDemoTimer=null; send({cmd:'next'}); }, 3200);
+    } else if(s.state==='board' || s.state==='lobby'){
+      stopAutoDemo();
+    }
+  }
+
   // 即時人數
   for(const z of ['A','B','C','D']){
     document.getElementById(`lc-${z}`).textContent = `${z} ${(s.counts||{})[z]||0}`;
@@ -378,9 +395,12 @@ function addQuestion(){
     },
     answer: document.getElementById('f-ans').value,
     time:   +document.getElementById('f-time').value,
+    image:  document.getElementById('f-img').value.trim(),
   });
   document.getElementById('f-text').value='';
   ['A','B','C','D'].forEach(k=>document.getElementById(`f-opt${k}`).value='');
+  document.getElementById('f-img').value='';
+  document.getElementById('f-img-preview').style.display='none';
 }
 
 function deleteQ(idx){ send({cmd:'del_q',idx}); }
@@ -389,7 +409,34 @@ function confirmReset(){
   if(confirm('確定要重置所有題目和分數嗎？')) send({cmd:'reset'});
 }
 
-function loadSampleQuestions(){
+/* ── 圖片預覽 ───────────────────────────────────────────── */
+function previewImg(url){
+  const wrap = document.getElementById('f-img-preview');
+  const img  = document.getElementById('f-img-el');
+  if(url){ img.src=url; wrap.style.display='block'; }
+  else    { wrap.style.display='none'; }
+}
+
+/* ── 自動示範模式 ─────────────────────────────────────────── */
+let autoDemo=false, autoDemoTimer=null;
+
+function toggleAutoDemo(){
+  if(autoDemo){ stopAutoDemo(); return; }
+  const noQ = !(state.questions||[]).length;
+  if(noQ) loadSampleQuestions(8);
+  setTimeout(()=>send({cmd:'start'}), noQ?700:0);
+  autoDemo=true;
+  document.getElementById('btn-demo').textContent='⏹ 停止示範';
+  document.getElementById('btn-demo').style.background='#dc2626';
+}
+function stopAutoDemo(){
+  autoDemo=false;
+  if(autoDemoTimer){ clearTimeout(autoDemoTimer); autoDemoTimer=null; }
+  document.getElementById('btn-demo').textContent='🎬 自動示範模式';
+  document.getElementById('btn-demo').style.background='#7c3aed';
+}
+
+function loadSampleQuestions(time=20){
   if((state.questions||[]).length > 0){
     if(!confirm('目前已有題目，要在後面附加範例題嗎？')) return;
   }
@@ -397,17 +444,17 @@ function loadSampleQuestions(){
     {
       text: '以下哪一項是《加拉太書》5章22節所說的聖靈果子？',
       options:{A:'忿怒',B:'驕傲',C:'喜樂',D:'貪婪'},
-      answer:'C', time:20,
+      answer:'C', time, image:'',
     },
     {
       text: '摩西帶領以色列人離開哪個國家？',
       options:{A:'巴比倫',B:'埃及',C:'亞述',D:'波斯'},
-      answer:'B', time:20,
+      answer:'B', time, image:'',
     },
     {
       text: '耶穌在哪裡行了第一個神蹟，把水變成酒？',
       options:{A:'伯利恆',B:'拿撒勒',C:'迦拿',D:'耶路撒冷'},
-      answer:'C', time:25,
+      answer:'C', time: Math.round(time*1.25), image:'',
     },
   ];
   for(const q of samples) send({cmd:'add_q', ...q});
