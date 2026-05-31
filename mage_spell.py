@@ -332,14 +332,18 @@ class SpellCube:
                 ps.add(self.x,self.y, random.uniform(-0.004,0.004),
                        random.uniform(-0.004,0.004),
                        random.randint(8,20), trail_col, r=6)
-            # 碰壁反彈 + 爆炸
-            bounced=False
-            if self.x<0.04:  self.x=0.04;  self.vx= abs(self.vx)*0.65; bounced=True
-            elif self.x>0.96:self.x=0.96;  self.vx=-abs(self.vx)*0.65; bounced=True
-            if self.y<0.04:  self.y=0.04;  self.vy= abs(self.vy)*0.65; bounced=True
-            elif self.y>0.96:self.y=0.96;  self.vy=-abs(self.vy)*0.65; bounced=True
-            if bounced:
-                ps.burst(self.x,self.y,18,self.face_colors[0],speed=0.020,life=32)
+            # 碰壁 → 爆炸消失（不反彈）
+            hit = False
+            if self.x<0.04:  self.x=0.04;  hit=True
+            elif self.x>0.96:self.x=0.96;  hit=True
+            if self.y<0.04:  self.y=0.04;  hit=True
+            elif self.y>0.96:self.y=0.96;  hit=True
+            if hit:
+                # 大爆炸：主色 + 各面顏色四散
+                ps.burst(self.x,self.y, 50, self.face_colors[0], speed=0.035, life=65)
+                for col in self.face_colors[1:]:
+                    ps.burst(self.x,self.y, 12, col, speed=0.022, life=45)
+                self._idle()
             # 計時消失（不會無限彈）
             if self.fly_frames > FLY_TIMEOUT_FRAMES:
                 ps.burst(self.x,self.y,30,self.face_colors[0],speed=0.025,life=50)

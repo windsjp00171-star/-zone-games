@@ -70,6 +70,14 @@ def is_fist(lms):
     tips = [8,12,16,20]; pips = [6,10,14,18]
     return sum(1 for t,p in zip(tips,pips) if lms[t].y > lms[p].y) >= 3
 
+def _is_switch_gesture(lms):
+    """食指 + 中指伸直，無名指 + 小指收起 = 剪刀/V手勢 → 切換模式"""
+    ext_idx = lms[8].y < lms[6].y   # 食指
+    ext_mid = lms[12].y < lms[10].y # 中指
+    fld_rng = lms[16].y > lms[14].y # 無名指收起
+    fld_pnk = lms[20].y > lms[18].y # 小指收起
+    return ext_idx and ext_mid and fld_rng and fld_pnk
+
 HAND_CONNECTIONS = [
     (0,1),(1,2),(2,3),(3,4),
     (0,5),(5,6),(6,7),(7,8),
@@ -175,58 +183,81 @@ class MorphObject:
             self.bounce_squeeze = min(speed * 8, 0.5)
 
     def update(self, hands, hand_vels):
-        # 指尖 + 掌心都能形變球體
         all_tips = [(lms[tid].x, lms[tid].y)
                     for lms in hands.values()
                     for tid in FINGERTIP_IDS]
         all_tips += [palm_center(lms) for lms in hands.values()]
 
-        # ── 抓取（握拳 + 掌心靠近球）──
-        prev_grabbed   = self.grabbed_by
-        self.grabbed_by = None
-        for label, lms in hands.items():
-            px, py = palm_center(lms)
-            if is_fist(lms) and math.hypot(px-self.cx, py-self.cy) < GRAB_BALL_RANGE:
-                self.grabbed_by = label
-                self.cx = px - self.grab_offset[0]
-                self.cy = py - self.grab_offset[1]
-                self.vx = self.vy = 0.0
-                break
-
-        if self.grabbed_by:
-            lms = hands[self.grabbed_by]
-            px, py = palm_center(lms)
-            self.grab_offset = (px-self.cx, py-self.cy)
-        else:
+        if self.mode == 'clay':
+            # ── 黏土：多手同時推動，無重力 ──────────────────────────────────
+            self.grabbed_by = None
             self.grab_offset = (0.0, 0.0)
+            # 所有靠近的掌心共同推動黏土位置（加權平均）
+            cx_s = cy_s = w_s = 0.0
+            for lms in hands.values():
+                px, py = palm_center(lms)
+                d = math.hypot(px-self.cx, py-self.cy)
+                if d < self.radius * 2.2:
+                    w = max(0.0, 1.0 - d/(self.radius*2.2))
+                    cx_s += px*w; cy_s += py*w; w_s += w
+            if w_s > 0:
+                self.cx += (cx_s/w_s - self.cx) * 0.18
+                self.cy += (cy_s/w_s - self.cy) * 0.18
+            # 黏土邊界防止出框
+            self.cx = max(self.radius, min(1-self.radius, self.cx))
+            self.cy = max(self.radius, min(1-self.radius, self.cy))
+        else:
+            # ── 球體：握拳抓取 ─────────────────────────────────────────────
+            prev_grabbed = self.grabbed_by
+            self.grabbed_by = None
+            for label, lms in hands.items():
+                px, py = palm_center(lms)
+                if is_fist(lms) and math.hypot(px-self.cx, py-self.cy) < GRAB_BALL_RANGE:
+                    self.grabbed_by = label
+                    self.cx = px - self.grab_offset[0]
+                    self.cy = py - self.grab_offset[1]
+                    self.vx = self.vy = 0.0
+                    break
 
-        # 放開：只用放開那隻手的速度拋出，方向感才正確
-        if prev_grabbed and self.grabbed_by is None and self.mode == 'ball':
-            vel = hand_vels.get(prev_grabbed, (0.0, 0.0))
-            self.vx += vel[0] * THROW_MULT
-            self.vy += vel[1] * THROW_MULT
+            if self.grabbed_by:
+                px, py = palm_center(hands[self.grabbed_by])
+                self.grab_offset = (px-self.cx, py-self.cy)
+            else:
+                self.grab_offset = (0.0, 0.0)
 
-        # 掌心推力（球模式，用整個手掌推）
-        if not self.grabbed_by and self.mode == 'ball':
-            for label, vel in hand_vels.items():
-                if label not in hands: continue
-                px, py = palm_center(hands[label])
-                d     = math.hypot(px-self.cx, py-self.cy)
-                speed = math.hypot(vel[0], vel[1])
-                if d < self.radius*2.0 and speed > PUSH_THRESH:
-                    nx, ny = vel[0]/speed, vel[1]/speed
-                    self.vx += nx * speed * PUSH_FORCE
-                    self.vy += ny * speed * PUSH_FORCE
+            # 放開拋出
+            if prev_grabbed and self.grabbed_by is None:
+                vel = hand_vels.get(prev_grabbed, (0.0, 0.0))
+                self.vx += vel[0] * THROW_MULT
+                self.vy += vel[1] * THROW_MULT
 
-        # 物理步驟
-        if not self.grabbed_by:
-            self._physics_step()
+            # 掌心推力
+            if not self.grabbed_by:
+                for label, vel in hand_vels.items():
+                    if label not in hands: continue
+                    px, py = palm_center(hands[label])
+                    d     = math.hypot(px-self.cx, py-self.cy)
+                    speed = math.hypot(vel[0], vel[1])
+                    if d < self.radius*2.0 and speed > PUSH_THRESH:
+                        nx, ny = vel[0]/speed, vel[1]/speed
+                        self.vx += nx * speed * PUSH_FORCE
+                        self.vy += ny * speed * PUSH_FORCE
 
-        # ── 形變 ──
+            if not self.grabbed_by:
+                self._physics_step()
+
+        # ── 形變 ──────────────────────────────────────────────────────────
         speed_total = math.hypot(self.vx, self.vy)
         move_angle  = math.atan2(self.vy, self.vx) if speed_total > 1e-4 else 0
-        target_deform = [0.0] * N_VERTS
 
+        # 球體被抓住時：恢復球狀，不做形變
+        if self.grabbed_by and self.mode == 'ball':
+            for i in range(N_VERTS):
+                self.radii[i] += (1.0 - self.radii[i]) * 0.25
+            self.bounce_squeeze *= 0.82
+            return
+
+        target_deform = [0.0] * N_VERTS
         for tx, ty in all_tips:
             dx = tx-self.cx; dy = ty-self.cy
             d_center = math.hypot(dx, dy)
@@ -244,7 +275,6 @@ class MorphObject:
                     prox = max(0.0, 1.0-(d_center-self.radius)/(self.radius*1.5))
                     target_deform[i] += front * prox * prox * PULL_FORCE
 
-        # 球模式：運動拉長 + 撞牆壓扁
         if self.mode == 'ball':
             if speed_total > 0.002:
                 for i, angle in enumerate(self.angles):
@@ -256,7 +286,6 @@ class MorphObject:
                 for i, angle in enumerate(self.angles):
                     target_deform[i] -= abs(math.cos(angle-move_angle)) * self.bounce_squeeze * 0.45
 
-        # 插值更新
         if self.mode == 'clay':
             for i in range(N_VERTS):
                 goal = max(self.clay_memory[i] + target_deform[i], 0.15)
@@ -264,10 +293,9 @@ class MorphObject:
                 self.clay_memory[i] += (self.radii[i] - self.clay_memory[i]) * 0.04
                 self.clay_memory[i] += (1.0 - self.clay_memory[i]) * CLAY_RESTORE
         else:
-            alpha = 0.45
             for i in range(N_VERTS):
                 goal = max(1.0 + target_deform[i], 0.15)
-                self.radii[i] += (goal - self.radii[i]) * alpha
+                self.radii[i] += (goal - self.radii[i]) * 0.45
 
         self.bounce_squeeze *= 0.82
 
@@ -543,12 +571,14 @@ def main():
     if cap is None:
         print("找不到相機。"); sys.exit(1)
 
-    obj       = MorphObject(x=0.5, y=0.38, radius=0.13)
-    hand_vels = {'Left': HandVelocity(), 'Right': HandVelocity()}
-    ui        = UIPanel()
-    prev_time = time.time()
-    frame_ts  = 0
-    zoom      = 1.0   # 縮放比例：< 1 讓人顯示更小（Z 縮小 / X 放大）
+    obj             = MorphObject(x=0.5, y=0.38, radius=0.13)
+    hand_vels       = {'Left': HandVelocity(), 'Right': HandVelocity()}
+    ui              = UIPanel()
+    prev_time       = time.time()
+    frame_ts        = 0
+    zoom            = 1.0
+    gesture_frames  = 0   # 連續偵測到切換手勢的幀數
+    GESTURE_THRESH  = 20  # 持續 20 幀觸發切換
 
     HAND_COLORS = {'Left': (80,210,80), 'Right': (80,140,255)}
     DISPLAY_W   = 1280
@@ -587,6 +617,15 @@ def main():
                     pcx, pcy = palm_center(hand_lms)
                     hand_vels[label].update(pcx, pcy)
 
+            # ── 手勢切換模式（比V/剪刀 = 食指+中指伸直）──
+            switch_detected = any(_is_switch_gesture(lms) for lms in hands.values())
+            if switch_detected:
+                gesture_frames += 1
+                if gesture_frames == GESTURE_THRESH:
+                    obj.set_mode('clay' if obj.mode=='ball' else 'ball')
+            else:
+                gesture_frames = 0
+
             cur_vels = {lbl: hv.velocity() for lbl,hv in hand_vels.items()}
             obj.update(hands, cur_vels)
             obj.draw(frame)
@@ -602,7 +641,8 @@ def main():
             # HUD badge（中文，在 display 空間繪製）
             mode_text  = "黏土" if obj.mode == 'clay' else "球體"
             mode_color = (60, 120, 220) if obj.mode == 'clay' else (0, 160, 255)
-            badge_txt  = f" {mode_text}  手：{len(hands)}  FPS：{fps:.0f}  縮放：{zoom:.0%} "
+            gesture_hint = f"  切換中 {'▓'*(gesture_frames//4)}{'░'*(5-gesture_frames//4)}" if gesture_frames > 0 else ""
+            badge_txt  = f" {mode_text}  手：{len(hands)}  FPS：{fps:.0f}  縮放：{zoom:.0%}{gesture_hint} "
             bbox = _FONT_HUD.getbbox(badge_txt)
             btw  = bbox[2] - bbox[0]
             bth  = bbox[3] - bbox[1]
