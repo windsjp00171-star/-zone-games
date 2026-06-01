@@ -15,7 +15,7 @@ generate_story_images.py — 為故事場景批次生成背景圖
 執行完會印出每個場景要填入 bg_image 的路徑
 """
 
-import ast, re, os, sys, time, base64, pathlib, urllib.request
+import ast, re, os, sys, time, base64, pathlib, urllib.request, json
 
 BASE_DIR = pathlib.Path(__file__).parent
 
@@ -36,10 +36,21 @@ IMG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── 從 story_server.py 讀取 STORY 資料（不執行整個模組）────────
 def load_story() -> list:
+    # prefer story.json (saved by editor) over hardcoded Python STORY
+    story_json = BASE_DIR / 'story.json'
+    if story_json.exists():
+        try:
+            data = json.loads(story_json.read_text(encoding='utf-8'))
+            if isinstance(data, list) and data:
+                print(f"從 story.json 讀取（{len(data)} 個場景）")
+                return data
+        except Exception:
+            pass
+    # fallback: parse from story_server.py
     src = (BASE_DIR / 'story_server.py').read_text(encoding='utf-8')
     m   = re.search(r'^STORY\s*=\s*(\[.*?\n\])', src, re.MULTILINE | re.DOTALL)
     if not m:
-        raise ValueError("在 story_server.py 找不到 STORY 定義")
+        raise ValueError("找不到 STORY 定義")
     return ast.literal_eval(m.group(1))
 
 # ── 每種特效的視覺氛圍 ─────────────────────────────────────────

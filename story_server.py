@@ -80,6 +80,24 @@ def get_zone(x, y):
 #                  none       只能手動推進（主持人按下一章）
 # ══════════════════════════════════════════════════════════════
 
+STORY_FILE = BASE_DIR / 'story.json'
+
+def _load_story_file():
+    global STORY
+    if STORY_FILE.exists():
+        try:
+            data = json.loads(STORY_FILE.read_text(encoding='utf-8'))
+            if isinstance(data, list) and data:
+                STORY = data
+                print(f"已從 story.json 載入故事（{len(STORY)} 個場景）")
+        except Exception as e:
+            print(f"story.json 讀取失敗，使用預設：{e}")
+
+def _save_story_file():
+    STORY_FILE.write_text(
+        json.dumps(STORY, ensure_ascii=False, indent=2),
+        encoding='utf-8')
+
 STORY = [
     {
         'id':       'gather',
@@ -218,6 +236,18 @@ class StoryEngine:
                 if t.get('kind') == 'auto':
                     self._auto_task = asyncio.get_event_loop().create_task(
                         self._auto_advance(t['seconds'], broadcast))
+        elif cmd == 'set_story':
+            global STORY
+            scenes = data.get('scenes')
+            if isinstance(scenes, list) and scenes:
+                STORY = scenes
+                _save_story_file()
+                self.scene_idx  = 0
+                self._advancing = False
+                if self._auto_task:
+                    self._auto_task.cancel()
+                    self._auto_task = None
+                await broadcast(json.dumps(self.snapshot()))
         elif cmd == 'reset':
             if self._auto_task:
                 self._auto_task.cancel()
@@ -339,6 +369,7 @@ async def ws_handler(websocket):
         print(f"故事用戶端斷線  (剩 {len(_clients)} 個)")
 
 async def main_async(demo: bool):
+    _load_story_file()
     global _loop
     _loop = asyncio.get_event_loop()
     threading.Thread(target=detection_thread, args=(demo,), daemon=True).start()
