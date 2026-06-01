@@ -123,6 +123,7 @@ STORY = [
         'bg':      '#0a1500',
         'effect':  'golden_ray',
         'trigger': {'kind': 'auto', 'seconds': 11},
+        'targets': [{'x': 0.5, 'y': 0.65, 'r': 0.072, 'label': '獻上', 'action': 'next'}],
     },
     {
         'id':      'miracle',

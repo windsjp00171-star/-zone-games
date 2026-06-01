@@ -417,6 +417,39 @@ function drawCursors(now) {
   }
 }
 
+// ── Hand-raise hint ──────────────────────────────────────
+// When scene has targets but no hand is detected, prompt audience.
+let noHandSince = performance.now();
+const HINT_DELAY = 4000; // ms before hint appears
+
+function drawHandHint(now) {
+  if (!currentTargets.length) return;
+  if (Object.keys(cursorState).length > 0) { noHandSince = now; return; }
+  const elapsed = now - noHandSince;
+  if (elapsed < HINT_DELAY) return;
+  const alpha = Math.min(1, (elapsed - HINT_DELAY) / 800) *
+                (0.55 + 0.25 * Math.sin(now * 0.0025));
+
+  cctx.save();
+  cctx.globalAlpha = alpha;
+  // pulsing ring at bottom-center
+  const hx = CW * 0.5, hy = CH * 0.84;
+  const pulse = 14 + 6 * Math.sin(now * 0.003);
+  cctx.strokeStyle = '#ffd060';
+  cctx.lineWidth   = 1.5;
+  cctx.shadowColor = '#ffd060';
+  cctx.shadowBlur  = 14;
+  cctx.beginPath(); cctx.arc(hx, hy, pulse, 0, Math.PI * 2); cctx.stroke();
+  // text
+  cctx.shadowBlur = 8;
+  cctx.fillStyle  = '#ffd060';
+  cctx.font       = `${Math.round(CW * 0.018)}px Georgia,serif`;
+  cctx.textAlign  = 'center';
+  cctx.textBaseline = 'middle';
+  cctx.fillText('✋ 舉起你的手', hx, hy + pulse + Math.round(CW * 0.022));
+  cctx.restore();
+}
+
 // ── Cursor WebSocket (cursor_server.py  ws:8769) ──────────
 let cursorWs = null;
 function connectCursorWs() {
@@ -443,6 +476,7 @@ connectCursorWs();
   drawParticles();
   checkDwellTriggers(now);
   drawCursors(now);
+  drawHandHint(now);
   requestAnimationFrame(loop);
 })();
 

@@ -60,12 +60,30 @@ h1{font-size:17px;color:#f0c060;margin-bottom:16px;letter-spacing:.08em}
 
 .zgrid{
   display:grid;grid-template-columns:1fr 1fr;
-  gap:8px;margin-top:4px}
+  gap:8px;margin-top:4px;margin-bottom:16px}
 .zbox{
   background:#1a1a1a;border:1px solid #333;
   border-radius:8px;padding:10px;text-align:center}
 .zname{font-size:11px;color:#777;margin-bottom:3px}
 .zval{font-size:22px;font-weight:700;color:#eee}
+
+/* cursor minimap */
+.cursor-panel{
+  background:#1a1a1a;border:1px solid #2a2a2a;
+  border-radius:10px;padding:12px}
+.cursor-panel-hdr{
+  font-size:11px;color:#888;letter-spacing:.06em;
+  text-transform:uppercase;margin-bottom:8px;
+  display:flex;align-items:center;gap:8px}
+.cursor-dot{width:8px;height:8px;border-radius:50%;background:#f44;flex-shrink:0}
+.cursor-dot.on{background:#4f4}
+canvas#cursor-map{
+  width:100%;aspect-ratio:16/9;display:block;
+  background:#111;border-radius:6px;border:1px solid #252525}
+.cursor-legend{
+  display:flex;gap:14px;margin-top:6px;font-size:11px;color:#666}
+.cursor-legend span{display:flex;align-items:center;gap:5px}
+.leg-dot{width:8px;height:8px;border-radius:50%}
 </style>
 </head>
 <body>
@@ -91,6 +109,20 @@ h1{font-size:17px;color:#f0c060;margin-bottom:16px;letter-spacing:.08em}
   <div class="zbox"><div class="zname">B 區</div><div class="zval" id="zB">0</div></div>
   <div class="zbox"><div class="zname">C 區</div><div class="zval" id="zC">0</div></div>
   <div class="zbox"><div class="zname">D 區</div><div class="zval" id="zD">0</div></div>
+</div>
+
+<div class="cursor-panel">
+  <div class="cursor-panel-hdr">
+    <div class="cursor-dot" id="cdot"></div>
+    手部游標 (cursor_server :8769)
+    <span id="ctxt" style="margin-left:auto;color:#555">未連線</span>
+  </div>
+  <canvas id="cursor-map"></canvas>
+  <div class="cursor-legend">
+    <span><div class="leg-dot" style="background:#ffd060"></div>右手</span>
+    <span><div class="leg-dot" style="background:#80e8ff"></div>左手</span>
+    <span style="margin-left:auto;color:#555" id="cursor-count">偵測到 0 隻手</span>
+  </div>
 </div>
 
 <script>
@@ -154,7 +186,138 @@ ws.onmessage = e => {
     const el = document.getElementById('si'+i);
     if(el) el.className = 'si' + (i===idx?' active':'');
   });
+
+  // cache current targets for minimap
+  currentTargets = (allScenes[idx] && allScenes[idx].targets) || [];
 };
+
+// ── Cursor minimap ────────────────────────────────────────
+const cmap = document.getElementById('cursor-map');
+const cmctx = cmap.getContext('2d');
+let currentTargets = [];
+
+const CURSOR_COL = { Right:'#ffd060', Left:'#80e8ff' };
+const DWELL_MS   = 2000;
+const STILL_NORM = 0.038;
+
+const cursorState = {};
+
+function _moved(s, nx, ny) {
+  const dx = nx - s.stableX;
+  const dy = (ny - s.stableY) * 0.5625; // × 9/16
+  return Math.sqrt(dx*dx + dy*dy) > STILL_NORM;
+}
+
+function updateCursorData(arr) {
+  const now = performance.now();
+  const seen = new Set();
+  for (const c of arr) {
+    seen.add(c.id);
+    if (!cursorState[c.id]) {
+      cursorState[c.id] = {x:c.x,y:c.y,hand:c.hand,
+        stableX:c.x,stableY:c.y,stillSince:now};
+    } else {
+      const s = cursorState[c.id];
+      if (_moved(s, c.x, c.y)) {
+        s.stableX=c.x; s.stableY=c.y; s.stillSince=now;
+      }
+      s.x=c.x; s.y=c.y; s.hand=c.hand;
+    }
+  }
+  for (const k of Object.keys(cursorState)) {
+    if (!seen.has(+k)) delete cursorState[k];
+  }
+  document.getElementById('cursor-count').textContent =
+    `偵測到 ${arr.length} 隻手`;
+}
+
+function drawMap(now) {
+  const rect = cmap.getBoundingClientRect();
+  const dpr  = window.devicePixelRatio || 1;
+  const W = Math.round(rect.width * dpr) || 320;
+  const H = Math.round(W * 9/16);
+  if (cmap.width !== W) { cmap.width=W; cmap.height=H; }
+
+  cmctx.clearRect(0,0,W,H);
+  cmctx.fillStyle='#0a0a0a'; cmctx.fillRect(0,0,W,H);
+
+  // grid
+  cmctx.strokeStyle='rgba(255,255,255,.06)'; cmctx.lineWidth=.5;
+  for (let f=.25; f<1; f+=.25) {
+    cmctx.beginPath(); cmctx.moveTo(f*W,0); cmctx.lineTo(f*W,H); cmctx.stroke();
+    cmctx.beginPath(); cmctx.moveTo(0,f*H); cmctx.lineTo(W,f*H); cmctx.stroke();
+  }
+
+  // targets
+  for (const t of currentTargets) {
+    const tx=t.x*W, ty=t.y*H, tr=t.r*W;
+    cmctx.fillStyle='rgba(255,200,60,.18)';
+    cmctx.beginPath(); cmctx.arc(tx,ty,tr,0,Math.PI*2); cmctx.fill();
+    cmctx.strokeStyle='rgba(255,210,80,.7)'; cmctx.lineWidth=1.2;
+    cmctx.shadowColor='rgba(255,190,50,.5)'; cmctx.shadowBlur=6;
+    cmctx.beginPath(); cmctx.arc(tx,ty,tr,0,Math.PI*2); cmctx.stroke();
+    if (t.label) {
+      cmctx.shadowBlur=3; cmctx.fillStyle='rgba(255,220,100,.8)';
+      cmctx.font=`${Math.max(8,Math.round(tr*.55))}px sans-serif`;
+      cmctx.textAlign='center'; cmctx.textBaseline='middle';
+      cmctx.fillText(t.label,tx,ty);
+    }
+    cmctx.shadowBlur=0;
+  }
+
+  // cursors
+  for (const s of Object.values(cursorState)) {
+    const cx=s.x*W, cy=s.y*H;
+    const col=CURSOR_COL[s.hand]||'#fff';
+    const prog=Math.min(1,(now-s.stillSince)/DWELL_MS);
+    const onTarget=currentTargets.some(t=>{
+      const dx=s.x-t.x, dy=(s.y-t.y)*.5625;
+      return Math.sqrt(dx*dx+dy*dy)<=t.r;
+    });
+
+    cmctx.save();
+    cmctx.shadowColor=col; cmctx.shadowBlur=10;
+    cmctx.fillStyle=col;
+    cmctx.beginPath(); cmctx.arc(cx,cy,5,0,Math.PI*2); cmctx.fill();
+    cmctx.strokeStyle=col+'55'; cmctx.lineWidth=1.2; cmctx.shadowBlur=5;
+    cmctx.beginPath(); cmctx.arc(cx,cy,14,0,Math.PI*2); cmctx.stroke();
+    if (onTarget && prog>0.02) {
+      cmctx.strokeStyle=col; cmctx.lineWidth=2.5; cmctx.shadowBlur=10;
+      cmctx.beginPath();
+      cmctx.arc(cx,cy,14,-Math.PI/2,-Math.PI/2+prog*Math.PI*2);
+      cmctx.stroke();
+    }
+    cmctx.restore();
+  }
+
+  requestAnimationFrame(drawMap);
+}
+requestAnimationFrame(drawMap);
+
+// cursor WS
+let cursorWs = null;
+function connectCursorWs() {
+  try {
+    cursorWs = new WebSocket(`ws://${location.hostname}:8769`);
+    cursorWs.onopen = () => {
+      document.getElementById('cdot').classList.add('on');
+      document.getElementById('ctxt').textContent='已連線';
+    };
+    cursorWs.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (Array.isArray(d.cursors)) updateCursorData(d.cursors);
+    };
+    cursorWs.onclose = () => {
+      document.getElementById('cdot').classList.remove('on');
+      document.getElementById('ctxt').textContent='未連線';
+      for (const k of Object.keys(cursorState)) delete cursorState[k];
+      document.getElementById('cursor-count').textContent='偵測到 0 隻手';
+      setTimeout(connectCursorWs, 3000);
+    };
+    cursorWs.onerror = () => cursorWs.close();
+  } catch(_) {}
+}
+connectCursorWs();
 </script>
 </body>
 </html>
