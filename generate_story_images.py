@@ -114,8 +114,9 @@ def generate_gemini(scene: dict, api_key: str, dry_run: bool) -> str:
         print(f"  ✗ 生成失敗：{e}")
         return ''
 
-# ── OpenAI DALL-E 3 生成 ──────────────────────────────────────
-def generate_openai(scene: dict, api_key: str, dry_run: bool) -> str:
+# ── OpenAI 生成（gpt-image-1 或 dall-e-3）────────────────────
+def generate_openai(scene: dict, api_key: str, dry_run: bool,
+                    model: str = 'gpt-image-1') -> str:
     try:
         from openai import OpenAI
     except ImportError:
@@ -126,10 +127,10 @@ def generate_openai(scene: dict, api_key: str, dry_run: bool) -> str:
     outfile = IMG_DIR / f"{sid}.png"
     if outfile.exists():
         print(f"  [{sid}] 圖片已存在，略過")
-        return f"story_images/{sid}.png"
+        return f"story_images/{BRANCH}/{sid}.png"
 
     prompt = build_prompt(scene)
-    print(f"\n▶ [{sid}]  {scene.get('chapter', '')}")
+    print(f"\n▶ [{sid}]  {scene.get('chapter', '')}  [{model}]")
     print(f"  prompt: {prompt[:140]}…")
     if dry_run:
         print("  [dry-run] 略過")
@@ -137,15 +138,27 @@ def generate_openai(scene: dict, api_key: str, dry_run: bool) -> str:
 
     try:
         client = OpenAI(api_key=api_key)
-        resp   = client.images.generate(
-            model   = 'dall-e-3',
-            prompt  = prompt,
-            size    = '1792x1024',
-            quality = 'hd',
-            n       = 1,
-        )
-        url = resp.data[0].url
-        urllib.request.urlretrieve(url, outfile)
+        if model == 'gpt-image-1':
+            resp = client.images.generate(
+                model   = 'gpt-image-1',
+                prompt  = prompt,
+                size    = '1536x1024',   # gpt-image-1 支援的最近 16:9 尺寸
+                quality = 'high',
+                n       = 1,
+            )
+            # gpt-image-1 直接回傳 base64
+            img_bytes = base64.b64decode(resp.data[0].b64_json)
+            outfile.write_bytes(img_bytes)
+        else:
+            resp = client.images.generate(
+                model   = 'dall-e-3',
+                prompt  = prompt,
+                size    = '1792x1024',
+                quality = 'hd',
+                n       = 1,
+            )
+            url = resp.data[0].url
+            urllib.request.urlretrieve(url, outfile)
         print(f"  ✓ 已儲存 → story_images/{BRANCH}/{sid}.png")
         return f"story_images/{BRANCH}/{sid}.png"
     except Exception as e:
@@ -157,11 +170,16 @@ def main():
     dry_run    = '--dry-run' in sys.argv
     only_scene = sys.argv[sys.argv.index('--scene') + 1] if '--scene' in sys.argv else None
 
-    # provider 選擇
+    # provider / model 選擇
     if '--provider' in sys.argv:
         provider = sys.argv[sys.argv.index('--provider') + 1]
     else:
-        provider = 'gemini'   # 預設用免費的
+        provider = 'gemini'
+
+    # openai 可再指定 model：--model gpt-image-1 或 --model dall-e-3
+    oai_model = 'gpt-image-1'
+    if '--model' in sys.argv:
+        oai_model = sys.argv[sys.argv.index('--model') + 1]
 
     if provider == 'gemini':
         api_key = os.environ.get('GOOGLE_API_KEY', '')
@@ -175,8 +193,6 @@ def main():
         print(f"  Windows: set {key_hint.split('（')[0]}=你的key")
         sys.exit(1)
 
-    generate_fn = generate_gemini if provider == 'gemini' else generate_openai
-
     story = load_story()
     if only_scene:
         story = [s for s in story if s['id'] == only_scene]
@@ -184,7 +200,8 @@ def main():
             print(f"找不到場景 id='{only_scene}'")
             sys.exit(1)
 
-    print(f"provider: {provider}  |  場景數: {len(story)}  |  {'dry-run' if dry_run else '正式生成'}")
+    model_label = oai_model if provider == 'openai' else 'gemini-flash'
+    print(f"provider: {provider} ({model_label})  |  場景數: {len(story)}  |  {'dry-run' if dry_run else '正式生成'}")
 
     results = {}
     for scene in story:
@@ -193,7 +210,10 @@ def main():
             print(f"  [{sid}] bg_image 已設定，略過")
             results[sid] = scene['bg_image']
             continue
-        path = generate_fn(scene, api_key, dry_run)
+        if provider == 'gemini':
+            path = generate_gemini(scene, api_key, dry_run)
+        else:
+            path = generate_openai(scene, api_key, dry_run, oai_model)
         results[sid] = path
         if not dry_run and path:
             time.sleep(1.5)
