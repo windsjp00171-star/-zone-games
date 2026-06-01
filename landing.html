@@ -3,44 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>空間即舞台 — 沉浸式互動體驗</title>
+<title>教會互動體驗系統 — 讓會眾走進聖經故事</title>
 <style>
-/* ── Reset & Base ───────────────────────────────────────── */
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
   --gold:#f0c060;--gold2:#c89030;
-  --bg:#080810;--bg2:#0d0d1f;
+  --bg:#07070f;--bg2:#0d0d1f;
   --text:#e8e8f0;--muted:#888;
 }
 html{scroll-behavior:smooth}
 body{
   background:var(--bg);color:var(--text);
-  font-family:'Segoe UI','PingFang TC','Microsoft YaHei','Noto Sans TC',
-              Helvetica,sans-serif;
+  font-family:'Segoe UI','PingFang TC','Microsoft YaHei','Noto Sans TC',sans-serif;
   line-height:1.7;overflow-x:hidden}
 
-/* ── Stars canvas ────────────────────────────────────────── */
-#stars-canvas{
-  position:fixed;inset:0;z-index:0;pointer-events:none}
+#stars-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
 
-/* ── Shared layout ───────────────────────────────────────── */
-.container{
-  position:relative;z-index:1;
-  max-width:960px;margin:0 auto;padding:0 24px}
-section{padding:96px 0}
+.container{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:0 24px}
+section{padding:88px 0}
 
 h2.sec-title{
-  font-size:clamp(22px,3.5vw,38px);font-weight:700;
-  color:var(--gold);letter-spacing:.06em;
-  margin-bottom:14px;text-align:center}
+  font-size:clamp(22px,3.2vw,36px);font-weight:700;
+  color:var(--gold);letter-spacing:.05em;
+  margin-bottom:12px;text-align:center}
 .sec-sub{
   text-align:center;color:var(--muted);
-  font-size:clamp(14px,1.8vw,17px);max-width:560px;
-  margin:0 auto 56px}
-
-/* ── Divider ─────────────────────────────────────────────── */
+  font-size:clamp(14px,1.8vw,16px);max-width:540px;
+  margin:0 auto 52px;line-height:1.75}
 .divider{
-  width:60px;height:2px;margin:0 auto 14px;
+  width:48px;height:2px;margin:0 auto 14px;
   background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 
 /* ── HERO ────────────────────────────────────────────────── */
@@ -49,173 +40,188 @@ h2.sec-title{
   align-items:center;justify-content:center;
   text-align:center;padding:120px 24px 80px;
   position:relative;z-index:1}
-
 .hero-badge{
   display:inline-block;
-  border:1px solid rgba(240,192,96,.4);
-  border-radius:999px;padding:6px 18px;
-  font-size:12px;letter-spacing:.14em;color:var(--gold);
-  margin-bottom:32px;background:rgba(240,192,96,.06)}
-
+  border:1px solid rgba(240,192,96,.38);border-radius:999px;
+  padding:6px 20px;font-size:12px;letter-spacing:.14em;
+  color:var(--gold);margin-bottom:30px;
+  background:rgba(240,192,96,.06)}
 #hero h1{
-  font-size:clamp(36px,8vw,88px);
-  font-weight:800;letter-spacing:-.01em;
-  line-height:1.1;margin-bottom:22px;
-  background:linear-gradient(135deg,#fff 30%,var(--gold));
+  font-size:clamp(32px,7vw,78px);font-weight:800;
+  line-height:1.15;margin-bottom:20px;
+  background:linear-gradient(135deg,#fff 25%,var(--gold));
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
   background-clip:text}
-
 .hero-sub{
-  font-size:clamp(15px,2.2vw,20px);color:rgba(232,232,240,.72);
-  max-width:600px;margin:0 auto 44px;line-height:1.6}
-
-.hero-cta{
-  display:inline-flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  font-size:clamp(15px,2vw,19px);
+  color:rgba(232,232,240,.7);
+  max-width:560px;margin:0 auto 40px;line-height:1.7}
+.hero-cta{display:inline-flex;gap:14px;flex-wrap:wrap;justify-content:center}
 .btn-primary{
-  padding:15px 34px;border-radius:50px;
+  padding:14px 32px;border-radius:50px;
   background:linear-gradient(135deg,var(--gold),var(--gold2));
   color:#000;font-size:15px;font-weight:700;letter-spacing:.04em;
   text-decoration:none;transition:.2s;border:none;cursor:pointer}
 .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(240,192,96,.35)}
 .btn-outline{
-  padding:15px 34px;border-radius:50px;
-  border:1.5px solid rgba(240,192,96,.45);
+  padding:14px 32px;border-radius:50px;
+  border:1.5px solid rgba(240,192,96,.4);
   color:var(--gold);font-size:15px;font-weight:600;
-  text-decoration:none;transition:.2s;letter-spacing:.04em}
+  text-decoration:none;transition:.2s}
 .btn-outline:hover{border-color:var(--gold);background:rgba(240,192,96,.08)}
 
 .hero-scroll{
-  position:absolute;bottom:36px;left:50%;transform:translateX(-50%);
-  font-size:11px;color:rgba(255,255,255,.3);letter-spacing:.12em;
+  position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+  font-size:11px;color:rgba(255,255,255,.28);letter-spacing:.12em;
   display:flex;flex-direction:column;align-items:center;gap:8px}
 .scroll-line{
-  width:1px;height:36px;
-  background:linear-gradient(to bottom,transparent,rgba(240,192,96,.5));
-  animation:scroll-bob 2s ease-in-out infinite}
-@keyframes scroll-bob{0%,100%{opacity:.4;transform:scaleY(1)}50%{opacity:1;transform:scaleY(1.15)}}
+  width:1px;height:32px;
+  background:linear-gradient(to bottom,transparent,rgba(240,192,96,.45));
+  animation:sb 2s ease-in-out infinite}
+@keyframes sb{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* ── PAIN POINTS ─────────────────────────────────────────── */
+#pain{background:var(--bg2)}
+.pain-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:20px}
+.pain-card{
+  border:1px solid rgba(255,255,255,.06);border-radius:18px;
+  padding:28px 24px;background:rgba(255,255,255,.025);
+  transition:.22s}
+.pain-card:hover{border-color:rgba(240,192,96,.25);transform:translateY(-3px)}
+.pain-q{
+  font-size:16px;font-weight:700;color:#fff;
+  margin-bottom:10px;line-height:1.4}
+.pain-a{font-size:13px;color:var(--muted);line-height:1.65}
+.pain-q::before{content:'「';color:var(--gold);margin-right:2px}
+.pain-q::after{content:'」';color:var(--gold);margin-left:2px}
 
 /* ── HOW IT WORKS ────────────────────────────────────────── */
-#how{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%)}
-.steps{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
-  gap:28px}
+#how{background:var(--bg)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}
 .step{
-  background:rgba(255,255,255,.035);
-  border:1px solid rgba(255,255,255,.07);
-  border-radius:20px;padding:32px 28px;
-  text-align:center;transition:.25s}
-.step:hover{border-color:rgba(240,192,96,.35);background:rgba(240,192,96,.04);
-  transform:translateY(-4px)}
-.step-icon{
-  font-size:42px;margin-bottom:18px;display:block;
-  filter:drop-shadow(0 0 18px rgba(240,192,96,.3))}
-.step-num{
-  font-size:11px;color:var(--gold);letter-spacing:.14em;
-  margin-bottom:8px;opacity:.7}
-.step h3{font-size:18px;font-weight:700;color:#fff;margin-bottom:10px}
-.step p{font-size:14px;color:var(--muted);line-height:1.65}
-
-/* ── USE CASES ───────────────────────────────────────────── */
-#cases{background:var(--bg)}
-.cases-grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-  gap:24px}
-.case-card{
-  border-radius:20px;overflow:hidden;position:relative;
-  min-height:320px;display:flex;flex-direction:column;justify-content:flex-end;
-  transition:.3s;cursor:default}
-.case-card:hover{transform:translateY(-6px)}
-.case-bg{
-  position:absolute;inset:0;font-size:80px;
-  display:flex;align-items:center;justify-content:center;
-  opacity:.13}
-.case-church{background:linear-gradient(145deg,#0d1a3a,#1a0a2e)}
-.case-wedding{background:linear-gradient(145deg,#1a0a1a,#2a0a18)}
-.case-corp{background:linear-gradient(145deg,#0a1a12,#0a1a26)}
-.case-body{
-  position:relative;z-index:1;padding:28px;
-  background:linear-gradient(to top,rgba(0,0,0,.75) 60%,transparent)}
-.case-tag{
-  display:inline-block;border:1px solid rgba(240,192,96,.5);
-  border-radius:999px;padding:3px 12px;
-  font-size:11px;color:var(--gold);letter-spacing:.1em;margin-bottom:12px}
-.case-card h3{font-size:20px;font-weight:700;color:#fff;margin-bottom:8px}
-.case-card p{font-size:13px;color:rgba(255,255,255,.6);line-height:1.6}
-.case-features{
-  display:flex;flex-direction:column;gap:5px;margin-top:14px}
-.case-feat{
-  font-size:12px;color:rgba(240,192,96,.7);display:flex;align-items:center;gap:6px}
-.case-feat::before{content:'✦';font-size:8px}
-
-/* ── FEATURES ────────────────────────────────────────────── */
-#features{background:var(--bg2)}
-.features-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-  gap:20px}
-.feat{
   background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
-  border-radius:16px;padding:28px 24px;transition:.2s}
-.feat:hover{border-color:rgba(240,192,96,.25);background:rgba(240,192,96,.03)}
-.feat-icon{font-size:28px;margin-bottom:14px;display:block}
-.feat h4{font-size:15px;font-weight:700;color:#fff;margin-bottom:6px}
-.feat p{font-size:13px;color:var(--muted);line-height:1.6}
+  border-radius:18px;padding:30px 24px;text-align:center;transition:.22s}
+.step:hover{border-color:rgba(240,192,96,.3);background:rgba(240,192,96,.04);transform:translateY(-4px)}
+.step-icon{font-size:38px;margin-bottom:16px;display:block}
+.step-num{font-size:11px;color:var(--gold);letter-spacing:.14em;margin-bottom:6px;opacity:.7}
+.step h3{font-size:17px;font-weight:700;color:#fff;margin-bottom:8px}
+.step p{font-size:13px;color:var(--muted);line-height:1.65}
 
-/* ── DEMO PREVIEW ────────────────────────────────────────── */
+/* ── STORIES ─────────────────────────────────────────────── */
+#stories{background:var(--bg2)}
+.stories-intro{
+  max-width:600px;margin:0 auto 44px;text-align:center;
+  font-size:14px;color:var(--muted);line-height:1.75}
+.story-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:16px}
+.story-card{
+  border:1px solid rgba(255,255,255,.07);border-radius:16px;
+  padding:22px 20px;background:rgba(255,255,255,.03);
+  display:flex;gap:16px;align-items:flex-start;
+  transition:.2s}
+.story-card:hover{border-color:rgba(240,192,96,.3);background:rgba(240,192,96,.04)}
+.story-icon{font-size:28px;flex-shrink:0;margin-top:2px}
+.story-body h4{font-size:15px;font-weight:700;color:#fff;margin-bottom:5px}
+.story-body p{font-size:12px;color:var(--muted);line-height:1.6}
+.story-tag{
+  display:inline-block;margin-top:8px;
+  font-size:10px;letter-spacing:.1em;
+  color:var(--gold);border:1px solid rgba(240,192,96,.35);
+  border-radius:999px;padding:2px 10px}
+
+/* ── DEMO ────────────────────────────────────────────────── */
 #demo{background:var(--bg)}
-.demo-screen{
-  border:1px solid rgba(240,192,96,.2);border-radius:16px;
-  overflow:hidden;background:#000;aspect-ratio:16/9;
-  position:relative;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 24px 64px rgba(0,0,0,.6),0 0 0 1px rgba(240,192,96,.1)}
-.demo-inner{
-  width:100%;height:100%;position:relative;overflow:hidden;
-  background:radial-gradient(ellipse at 30% 50%,#0a1500 0%,#000 70%)}
+.demo-wrap{
+  border:1px solid rgba(240,192,96,.18);border-radius:16px;
+  overflow:hidden;position:relative;aspect-ratio:16/9;
+  box-shadow:0 24px 60px rgba(0,0,0,.6)}
 canvas#demo-canvas{position:absolute;inset:0;width:100%;height:100%}
 .demo-chapter{
-  position:absolute;top:12%;left:50%;transform:translateX(-50%);
-  font-size:clamp(8px,1.4vw,14px);color:rgba(255,210,120,.7);
-  letter-spacing:.34em;white-space:nowrap}
+  position:absolute;top:11%;left:50%;transform:translateX(-50%);
+  font-size:clamp(8px,1.3vw,13px);
+  color:rgba(255,210,120,.7);letter-spacing:.34em;
+  font-family:Georgia,serif;white-space:nowrap;z-index:2}
 .demo-line{
-  position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);
-  font-size:clamp(13px,2.8vw,32px);color:#fff;white-space:nowrap;
-  text-shadow:0 0 40px rgba(255,200,100,.2);letter-spacing:.06em}
-.demo-cursor{
-  position:absolute;pointer-events:none;
-  width:14px;height:14px;border-radius:50%;
-  transform:translate(-50%,-50%)}
-.demo-badges{
-  display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;justify-content:center}
-.demo-badge{
+  position:absolute;top:46%;left:50%;
+  transform:translate(-50%,-50%);
+  font-size:clamp(12px,2.6vw,30px);color:#fff;
+  text-shadow:0 0 40px rgba(255,200,100,.2);
+  letter-spacing:.06em;white-space:nowrap;
+  font-family:Georgia,serif;z-index:2;
+  text-align:center;width:90%}
+.demo-hint{
+  position:absolute;bottom:8%;left:50%;transform:translateX(-50%);
+  font-size:clamp(9px,1.2vw,12px);
+  color:rgba(255,255,255,.3);letter-spacing:.1em;z-index:2}
+.demo-labels{
+  display:flex;gap:16px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+.demo-label{
   font-size:12px;color:var(--muted);
-  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
-  border-radius:999px;padding:5px 14px}
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:999px;padding:4px 14px}
 
-/* ── CTA / CONTACT ───────────────────────────────────────── */
-#contact{
-  background:linear-gradient(180deg,var(--bg2) 0%,var(--bg) 100%);
-  text-align:center}
+/* ── SCENARIOS ───────────────────────────────────────────── */
+#scenarios{background:var(--bg2)}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.sc{
+  border-radius:16px;padding:24px 20px;text-align:center;
+  border:1px solid rgba(255,255,255,.06);
+  background:rgba(255,255,255,.03);transition:.2s}
+.sc:hover{border-color:rgba(240,192,96,.25);transform:translateY(-3px)}
+.sc-icon{font-size:32px;margin-bottom:12px;display:block}
+.sc h4{font-size:15px;font-weight:700;color:#fff;margin-bottom:7px}
+.sc p{font-size:12px;color:var(--muted);line-height:1.6}
+
+/* ── SETUP ───────────────────────────────────────────────── */
+#setup{background:var(--bg)}
+.setup-list{
+  max-width:560px;margin:0 auto;
+  display:flex;flex-direction:column;gap:14px}
+.setup-item{
+  display:flex;align-items:center;gap:16px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
+  border-radius:14px;padding:18px 20px}
+.setup-check{
+  width:32px;height:32px;border-radius:50%;
+  background:rgba(240,192,96,.15);border:1.5px solid rgba(240,192,96,.4);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--gold);font-size:14px;flex-shrink:0}
+.setup-text h4{font-size:14px;font-weight:700;color:#fff;margin-bottom:3px}
+.setup-text p{font-size:12px;color:var(--muted)}
+.setup-note{
+  text-align:center;margin-top:24px;font-size:13px;color:var(--muted);
+  font-style:italic}
+
+/* ── CONTACT ─────────────────────────────────────────────── */
+#contact{background:var(--bg2);text-align:center}
 .contact-box{
-  max-width:580px;margin:0 auto;
-  background:rgba(240,192,96,.06);border:1px solid rgba(240,192,96,.22);
-  border-radius:24px;padding:52px 40px}
-.contact-box h2{font-size:clamp(22px,3.5vw,34px);font-weight:700;
+  max-width:560px;margin:0 auto;
+  background:rgba(240,192,96,.06);
+  border:1px solid rgba(240,192,96,.22);
+  border-radius:24px;padding:52px 36px}
+.contact-box h2{
+  font-size:clamp(20px,3vw,30px);font-weight:700;
   color:#fff;margin-bottom:14px}
-.contact-box p{color:var(--muted);font-size:15px;margin-bottom:32px;line-height:1.7}
-.contact-info{
-  display:flex;flex-direction:column;gap:12px;
-  font-size:15px;color:rgba(240,192,96,.85)}
-.contact-row{display:flex;align-items:center;justify-content:center;gap:10px}
+.contact-box p{
+  color:var(--muted);font-size:15px;
+  margin-bottom:28px;line-height:1.75}
+.contact-email{
+  font-size:17px;color:var(--gold);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin-bottom:12px;font-weight:600}
+.contact-note{font-size:12px;color:var(--muted);line-height:1.7}
 
-/* ── Footer ─────────────────────────────────────────────── */
 footer{
-  text-align:center;padding:32px 24px;
-  border-top:1px solid rgba(255,255,255,.06);
-  font-size:12px;color:rgba(255,255,255,.22);
+  text-align:center;padding:28px 24px;
+  border-top:1px solid rgba(255,255,255,.05);
+  font-size:12px;color:rgba(255,255,255,.2);
   position:relative;z-index:1}
 
-/* ── Scroll fade-in ─────────────────────────────────────── */
-.fade-up{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
+.fade-up{opacity:0;transform:translateY(24px);transition:opacity .65s ease,transform .65s ease}
 .fade-up.visible{opacity:1;transform:none}
 </style>
 </head>
@@ -223,361 +229,381 @@ footer{
 
 <canvas id="stars-canvas"></canvas>
 
-<!-- ── HERO ─────────────────────────────────────────────── -->
+<!-- HERO -->
 <section id="hero">
-  <div class="hero-badge">AI 即時體感互動平台</div>
-  <h1>空間即舞台</h1>
+  <div class="hero-badge">教會活動 · 青年營 · 互動體驗</div>
+  <h1>讓會眾走進<br>聖經故事</h1>
   <p class="hero-sub">
-    讓現場的每一個人，都成為故事的一部分。<br>
-    不需要手機、不需要 App —— 只要站在那裡，就能參與。
+    不是看投影片，不是聽旁白——<br>
+    而是用身體、用雙手，一起推動故事向前走。
   </p>
   <div class="hero-cta">
-    <a href="#cases" class="btn-primary">看使用情境</a>
-    <a href="#contact" class="btn-outline">預約展示</a>
+    <a href="#stories" class="btn-primary">看現有故事</a>
+    <a href="#contact" class="btn-outline">預約 Demo</a>
   </div>
   <div class="hero-scroll">
     <div class="scroll-line"></div>
-    向下捲動
+    繼續閱讀
   </div>
 </section>
 
-<!-- ── HOW IT WORKS ──────────────────────────────────────── -->
+<!-- PAIN POINTS -->
+<section id="pain">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">你是否也有這些困擾？</h2>
+    <p class="sec-sub">每個籌備活動的同工都懂</p>
+    <div class="pain-grid fade-up">
+      <div class="pain-card">
+        <div class="pain-q">青年活動越來越難吸引人</div>
+        <div class="pain-a">手機搶走了注意力。光靠唱詩和講道已經很難讓年輕人「在場」。</div>
+      </div>
+      <div class="pain-card">
+        <div class="pain-q">聖經故事講了千百遍，缺乏新鮮感</div>
+        <div class="pain-a">五餅二魚的神蹟，如果只是換一張投影片，和上次有什麼不一樣？</div>
+      </div>
+      <div class="pain-card">
+        <div class="pain-q">互動設計太麻煩，準備時間長</div>
+        <div class="pain-a">闖關遊戲要印關卡、投票要發表單、每次都從零開始。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
 <section id="how">
   <div class="container">
     <div class="divider"></div>
-    <h2 class="sec-title">三步驟，零學習成本</h2>
-    <p class="sec-sub">從裝置到啟動不超過 10 分鐘，現場觀眾完全不需要任何操作</p>
+    <h2 class="sec-title">怎麼運作的？</h2>
+    <p class="sec-sub">一台筆電、一個投影機，活動開始</p>
     <div class="steps fade-up">
       <div class="step">
         <span class="step-icon">📡</span>
         <div class="step-num">STEP 01</div>
-        <h3>相機開啟偵測</h3>
-        <p>一台筆電 + 相機，AI 即時偵測現場人員的站位與手勢，不需要標籤、不需要穿戴裝置。</p>
+        <h3>相機偵測站位</h3>
+        <p>AI 即時看見每個人在哪個區域——當足夠多的人聚集，故事自動開始。</p>
       </div>
       <div class="step">
         <span class="step-icon">✋</span>
         <div class="step-num">STEP 02</div>
         <h3>手成為游標</h3>
-        <p>每個人的食指就是游標，對準畫面上的目標區域，停住兩秒，即可觸發下一個場景。</p>
+        <p>食指舉起，畫面上出現游標。移到目標位置停住兩秒，觸發下一個場景。</p>
       </div>
       <div class="step">
-        <span class="step-icon">✨</span>
+        <span class="step-icon">📖</span>
         <div class="step-num">STEP 03</div>
-        <h3>故事跟著走</h3>
-        <p>沉浸式場景、粒子特效、AI 生成背景圖，主持人只需坐在旁邊，觀眾自己推動故事。</p>
+        <h3>會眾推動故事</h3>
+        <p>不是主持人按下一頁——是現場的人，用行動讓故事繼續向前走。</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ── USE CASES ─────────────────────────────────────────── -->
-<section id="cases">
+<!-- STORIES -->
+<section id="stories">
   <div class="container">
     <div class="divider"></div>
-    <h2 class="sec-title">適合哪些場合</h2>
-    <p class="sec-sub">每個需要「讓人記住」的活動，都適合</p>
-    <div class="cases-grid">
-
-      <div class="case-card case-church fade-up">
-        <div class="case-bg">⛪</div>
-        <div class="case-body">
-          <div class="case-tag">教會活動</div>
-          <h3>主日崇拜 · 特會 · 福音晚會</h3>
-          <p>聖經故事從旁白變成體驗。五千人的神蹟，讓現場的每個人都參與其中。</p>
-          <div class="case-features">
-            <div class="case-feat">現有 5 套聖經故事可選</div>
-            <div class="case-feat">主持人一鍵切換場景</div>
-            <div class="case-feat">可自訂台詞與背景圖</div>
-          </div>
+    <h2 class="sec-title">現有 5 套聖經故事，開箱即用</h2>
+    <p class="sec-sub stories-intro">
+      每套故事都有沉浸式場景、旁白台詞、粒子特效。<br>
+      台詞和背景圖可以在瀏覽器裡直接改，不需要碰程式碼。
+    </p>
+    <div class="story-grid fade-up">
+      <div class="story-card">
+        <div class="story-icon">🐟</div>
+        <div class="story-body">
+          <h4>五餅二魚</h4>
+          <p>曠野聚集→飢餓→孩子獻上→神蹟→豐足。會眾把手停在「獻上」目標，推進神蹟時刻。</p>
+          <span class="story-tag">互動游標觸發</span>
         </div>
       </div>
-
-      <div class="case-card case-wedding fade-up">
-        <div class="case-bg">💍</div>
-        <div class="case-body">
-          <div class="case-tag">婚禮典禮</div>
-          <h3>證婚 · 接待區 · 感謝片段</h3>
-          <p>賓客舉手見證誓言，畫面上金光綻放。把「觀禮」變成真正的「參與」。</p>
-          <div class="case-features">
-            <div class="case-feat">婚禮專屬互動場景</div>
-            <div class="case-feat">賓客舉手觸發儀式推進</div>
-            <div class="case-feat">客製化新人名字與誓言</div>
-          </div>
+      <div class="story-card">
+        <div class="story-icon">🔥</div>
+        <div class="story-body">
+          <h4>亞伯拉罕獻以撒</h4>
+          <p>呼召→出發→試煉→代替→祝福。信心之旅，讓每一步都有重量。</p>
+          <span class="story-tag">人數觸發</span>
         </div>
       </div>
-
-      <div class="case-card case-corp fade-up">
-        <div class="case-bg">🏢</div>
-        <div class="case-body">
-          <div class="case-tag">企業活動</div>
-          <h3>年會 · 頒獎典禮 · 培訓</h3>
-          <p>區域投票、即時問答、人數挑戰。讓員工從「在場」變成「貢獻者」。</p>
-          <div class="case-features">
-            <div class="case-feat">四區域投票即時顯示</div>
-            <div class="case-feat">倒數計時搶答系統</div>
-            <div class="case-feat">積分排行榜</div>
-          </div>
+      <div class="story-card">
+        <div class="story-icon">🏃</div>
+        <div class="story-body">
+          <h4>浪子回頭</h4>
+          <p>離家→墮落→醒悟→回家→擁抱。分散到各區再聚集，重現浪子歸家的場景。</p>
+          <span class="story-tag">區域分布觸發</span>
         </div>
       </div>
-
+      <div class="story-card">
+        <div class="story-icon">⚡</div>
+        <div class="story-body">
+          <h4>保羅遇到大光</h4>
+          <p>逼迫→大光→跌倒→呼聲→轉化。金光粒子特效模擬大馬士革的光。</p>
+          <span class="story-tag">自動推進</span>
+        </div>
+      </div>
+      <div class="story-card">
+        <div class="story-icon">🌊</div>
+        <div class="story-body">
+          <h4>走在海面上</h4>
+          <p>風浪→呼召→走出→沉→拉起。四區都有人才能觸發，全體一起「走出去」。</p>
+          <span class="story-tag">四區全員觸發</span>
+        </div>
+      </div>
+      <div class="story-card" style="border-style:dashed;opacity:.6">
+        <div class="story-icon">✏️</div>
+        <div class="story-body">
+          <h4>你的故事</h4>
+          <p>用瀏覽器編輯器自訂台詞、背景色、特效，或搭配 AI 生成場景圖片。</p>
+          <span class="story-tag">完全客製</span>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- ── DEMO PREVIEW ───────────────────────────────────────── -->
+<!-- DEMO -->
 <section id="demo">
   <div class="container">
     <div class="divider"></div>
-    <h2 class="sec-title">實際長什麼樣子</h2>
-    <p class="sec-sub">以下是投影在大螢幕上的畫面（動態模擬）</p>
-    <div class="demo-screen fade-up">
-      <div class="demo-inner">
-        <canvas id="demo-canvas"></canvas>
-        <div class="demo-chapter" id="demo-chapter">第三章  ·  獻上</div>
-        <div class="demo-line"   id="demo-line">將手中所有的，輕輕放下——</div>
-      </div>
+    <h2 class="sec-title">投影在大螢幕上的樣子</h2>
+    <p class="sec-sub">以下是即時模擬——游標會動，停在目標上觀察弧形進度</p>
+    <div class="demo-wrap fade-up">
+      <canvas id="demo-canvas"></canvas>
+      <div class="demo-chapter" id="demo-chapter">第三章  ·  獻上</div>
+      <div class="demo-line"   id="demo-line">將手中所有的，輕輕放下——</div>
+      <div class="demo-hint">✦ 停留 2 秒，觸發下一章</div>
     </div>
-    <div class="demo-badges">
-      <span class="demo-badge">✦ 金色游標 = 右手</span>
-      <span class="demo-badge">✦ 藍色游標 = 左手</span>
-      <span class="demo-badge">✦ 圓圈 = 停留觸發目標</span>
-      <span class="demo-badge">✦ 弧形進度 = 停留倒數</span>
+    <div class="demo-labels">
+      <span class="demo-label">金色 = 右手游標</span>
+      <span class="demo-label">藍色 = 左手游標</span>
+      <span class="demo-label">光圈 = 觸發目標</span>
+      <span class="demo-label">弧形 = 停留進度</span>
     </div>
   </div>
 </section>
 
-<!-- ── FEATURES ───────────────────────────────────────────── -->
-<section id="features">
+<!-- SCENARIOS -->
+<section id="scenarios">
   <div class="container">
     <div class="divider"></div>
-    <h2 class="sec-title">技術亮點</h2>
-    <p class="sec-sub">幫你打造的不只是效果，是一套完整的現場互動系統</p>
-    <div class="features-grid fade-up">
-      <div class="feat">
-        <span class="feat-icon">🤖</span>
-        <h4>AI 即時偵測</h4>
-        <p>MediaPipe 手部 + 姿態偵測，30fps 不延遲，支援最多 4 隻手同時追蹤。</p>
+    <h2 class="sec-title">適合用在哪些場合</h2>
+    <p class="sec-sub">只要有投影機，任何場地都可以</p>
+    <div class="sc-grid fade-up">
+      <div class="sc">
+        <span class="sc-icon">⛺</span>
+        <h4>青年營</h4>
+        <p>晚間靈修、主題闖關、聖經故事體驗，讓年輕人停不下來。</p>
       </div>
-      <div class="feat">
-        <span class="feat-icon">🖼️</span>
-        <h4>AI 生成背景圖</h4>
-        <p>整合 Gemini / DALL-E 3，每個場景自動批次生成配套背景圖，存起來不重複用。</p>
+      <div class="sc">
+        <span class="sc-icon">🎤</span>
+        <h4>主日特別場次</h4>
+        <p>週年慶、復活節、聖誕節，讓常規的主日有不一樣的記憶點。</p>
       </div>
-      <div class="feat">
-        <span class="feat-icon">✏️</span>
-        <h4>瀏覽器編輯故事</h4>
-        <p>內建故事編輯器，教會同工可直接在瀏覽器改台詞、換圖，不需要改程式碼。</p>
+      <div class="sc">
+        <span class="sc-icon">🌙</span>
+        <h4>福音晚會</h4>
+        <p>讓未信者在故事中感受，比講道更直接地碰觸心靈。</p>
       </div>
-      <div class="feat">
-        <span class="feat-icon">🎯</span>
-        <h4>停留觸發目標</h4>
-        <p>在畫面任意位置設置觸發圈，觀眾把手移過去停住 2 秒，故事自動推進。</p>
-      </div>
-      <div class="feat">
-        <span class="feat-icon">📺</span>
-        <h4>主持人控制台</h4>
-        <p>手機或平板開啟主持人頁面，即時看游標位置、人數分布，一鍵前進後退。</p>
-      </div>
-      <div class="feat">
-        <span class="feat-icon">🌐</span>
-        <h4>無需網路 / 無需 App</h4>
-        <p>完全本機運行，觀眾什麼都不用裝，用任何投影機連筆電就能啟動。</p>
+      <div class="sc">
+        <span class="sc-icon">👨‍👩‍👧</span>
+        <h4>家庭主日 / 兒童主日</h4>
+        <p>親子一起用手觸發故事，全家都記得那個下午。</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ── CONTACT ────────────────────────────────────────────── -->
+<!-- SETUP -->
+<section id="setup">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">不需要額外採購任何設備</h2>
+    <p class="sec-sub">教會通常已經有了以下這些</p>
+    <div class="setup-list fade-up">
+      <div class="setup-item">
+        <div class="setup-check">✓</div>
+        <div class="setup-text">
+          <h4>投影機或大螢幕</h4>
+          <p>教會現有的即可，任何解析度都支援</p>
+        </div>
+      </div>
+      <div class="setup-item">
+        <div class="setup-check">✓</div>
+        <div class="setup-text">
+          <h4>筆記型電腦</h4>
+          <p>執行 Python 程式，接投影機</p>
+        </div>
+      </div>
+      <div class="setup-item">
+        <div class="setup-check">✓</div>
+        <div class="setup-text">
+          <h4>相機或筆電內建攝影機</h4>
+          <p>偵測現場人員位置與手部動作</p>
+        </div>
+      </div>
+      <div class="setup-item">
+        <div class="setup-check">✓</div>
+        <div class="setup-text">
+          <h4>任何一台手機 / 平板（主持人用）</h4>
+          <p>連上同一個 WiFi，打開瀏覽器就是控制台</p>
+        </div>
+      </div>
+    </div>
+    <p class="setup-note fade-up">⚠ 會眾完全不需要手機、不需要 App、不需要掃 QR code</p>
+  </div>
+</section>
+
+<!-- CONTACT -->
 <section id="contact">
   <div class="container">
     <div class="contact-box fade-up">
-      <h2>讓我們為你量身打造</h2>
+      <h2>想看實際 Demo？</h2>
       <p>
-        每個活動的需求不同。<br>
-        把你的想法告訴我們，我們一起想怎麼讓現場變得難忘。
+        用文字描述永遠不如親眼看一次。<br>
+        告訴我們你們教會的下一個活動，<br>
+        我們來想怎麼讓它更難忘。
       </p>
-      <div class="contact-info">
-        <div class="contact-row">
-          <span>📧</span><span>winds00171@gmail.com</span>
-        </div>
-        <div class="contact-row" style="font-size:13px;color:var(--muted);margin-top:4px">
-          提供活動日期、場地大小、預計人數，我們會回覆報價與 demo 安排
-        </div>
+      <div class="contact-email">
+        <span>📧</span>
+        <span>winds00171@gmail.com</span>
       </div>
+      <p class="contact-note">
+        來信請附上：活動類型、預計日期、場地大小、預計人數<br>
+        我們會在 48 小時內回覆，並安排線上展示
+      </p>
     </div>
   </div>
 </section>
 
 <footer>
   <div class="container">
-    © 2025 空間即舞台 Zone Games &nbsp;·&nbsp; 沉浸式互動體驗
+    教會互動體驗系統 &nbsp;·&nbsp; 讓故事活起來
   </div>
 </footer>
 
 <script>
-// ── Stars background ──────────────────────────────────────
+// Stars
 (()=>{
-  const c=document.getElementById('stars-canvas'),ctx=c.getContext('2d');
-  let stars=[];
-  const resize=()=>{c.width=innerWidth;c.height=innerHeight};
-  resize(); addEventListener('resize',resize);
-  for(let i=0;i<220;i++) stars.push({
-    x:Math.random(),y:Math.random(),
-    r:.2+Math.random()*1.3,
-    a:Math.random()*Math.PI*2,
-    s:.003+Math.random()*.009
-  });
+  const c=document.getElementById('stars-canvas'),ctx=c.getContext('2d'),stars=[];
+  const r=()=>{c.width=innerWidth;c.height=innerHeight};
+  r();addEventListener('resize',r);
+  for(let i=0;i<200;i++) stars.push({x:Math.random(),y:Math.random(),
+    r:.2+Math.random()*1.2,a:Math.random()*Math.PI*2,s:.003+Math.random()*.008});
   (function draw(){
     ctx.clearRect(0,0,c.width,c.height);
-    for(const s of stars){
-      s.a+=s.s;
-      const t=(Math.sin(s.a)+1)/2;
+    for(const s of stars){s.a+=s.s;const t=(Math.sin(s.a)+1)/2;
       ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${.12+t*.45})`;ctx.fill();
-    }
+      ctx.fillStyle=`rgba(255,255,255,${.1+t*.4})`;ctx.fill();}
     requestAnimationFrame(draw);
   })();
 })();
 
-// ── Demo canvas ───────────────────────────────────────────
+// Demo canvas
 (()=>{
   const cvs=document.getElementById('demo-canvas');
   const ctx=cvs.getContext('2d');
   let W,H;
-
   function resize(){
     const r=cvs.parentElement.getBoundingClientRect();
-    cvs.width=W=Math.round(r.width);
-    cvs.height=H=Math.round(r.height);
+    W=cvs.width=Math.round(r.width);
+    H=cvs.height=Math.round(r.height);
   }
-  resize(); addEventListener('resize',resize);
+  resize();addEventListener('resize',resize);
 
-  // mote particles
   const motes=[];
-  for(let i=0;i<90;i++) motes.push({
-    x:Math.random(),y:Math.random(),
-    r:.5+Math.random()*2,
-    vx:(Math.random()-.5)*.0003,
-    vy:(Math.random()-.5)*.0003,
-    a:Math.random()*.7,
-    da:(Math.random()-.5)*.004
-  });
+  for(let i=0;i<80;i++) motes.push({
+    x:Math.random(),y:Math.random(),r:.4+Math.random()*1.8,
+    vx:(Math.random()-.5)*.00025,vy:(Math.random()-.5)*.00025,
+    a:Math.random()*.65,da:(Math.random()-.5)*.003});
 
-  // demo cursors
   const cursors=[
-    {t:0,speed:.0007,phase:0,    amp:[.28,.16],col:'#ffd060'},
-    {t:0,speed:.0005,phase:2.1,  amp:[.22,.13],col:'#80e8ff'},
+    {t:0,sp:.0008,ph:0,  amp:[.26,.14],col:'#ffd060',cx:.5,cy:.5},
+    {t:0,sp:.0005,ph:2.2,amp:[.20,.12],col:'#80e8ff',cx:.5,cy:.5},
   ];
-  const DWELL=2200, stillR=.04;
-  let curState=[
-    {stableX:.5,stableY:.5,stillSince:0,fired:false},
-    {stableX:.5,stableY:.5,stillSince:0,fired:false},
+  const dwellMs=2200,stillR=.038;
+  const cst=[
+    {sx:.5,sy:.5,since:0,fired:false},
+    {sx:.5,sy:.5,since:0,fired:false},
   ];
-
   const target={x:.5,y:.65,r:.072,label:'獻上'};
 
-  function updateCursors(now){
-    for(let i=0;i<cursors.length;i++){
-      const c=cursors[i];
-      c.t+=c.speed;
-      const nx=.5+c.amp[0]*Math.sin(c.t+c.phase);
-      const ny=.5+c.amp[1]*Math.cos(c.t*1.3+c.phase);
-      const s=curState[i];
-      const dx=nx-s.stableX, dy=(ny-s.stableY)*.5625;
-      if(Math.sqrt(dx*dx+dy*dy)>stillR){
-        s.stableX=nx;s.stableY=ny;s.stillSince=now;s.fired=false;
-      }
-      c.cx=nx;c.cy=ny;
-    }
-  }
+  const chapters=['第一章  ·  聚集','第二章  ·  飢餓','第三章  ·  獻上','第四章  ·  神蹟','第五章  ·  豐足'];
+  const lines=['曠野的夕陽正緩緩落下……','五千人聚集在曠野，','將手中所有的，輕輕放下——','餅——沒有少。魚——還在增加。','你手中的「不夠」，從來都夠了。'];
+  let sT=0,sI=0;
 
-  const chapterEls=['第一章  ·  聚集','第二章  ·  飢餓','第三章  ·  獻上','第四章  ·  神蹟','第五章  ·  豐足'];
-  const lineEls=['曠野的夕陽正緩緩落下……','五千人聚集在曠野，','將手中所有的，輕輕放下——','餅——沒有少。魚——還在增加。','你手中的「不夠」，從來都夠了。'];
-  let sceneT=0,sceneIdx=0;
-  const SCENE_DUR=4500;
-
-  function draw(now){
-    if(!now) now=performance.now();
+  function frame(now){
+    if(!now)now=performance.now();
     ctx.clearRect(0,0,W,H);
-
-    // golden ray bg
-    const g=ctx.createRadialGradient(W/2,0,0,W/2,H*.55,H*.9);
-    g.addColorStop(0,'rgba(255,210,70,.1)');
-    g.addColorStop(.5,'rgba(255,170,30,.03)');
-    g.addColorStop(1,'rgba(0,0,0,0)');
+    // bg gradient
+    const g=ctx.createRadialGradient(W*.3,H*.2,0,W*.5,H*.6,H);
+    g.addColorStop(0,'rgba(10,25,0,.95)');g.addColorStop(1,'#000');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-
+    // golden ray
+    const gr=ctx.createRadialGradient(W/2,0,0,W/2,H*.5,H*.8);
+    gr.addColorStop(0,'rgba(255,210,70,.1)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
     // motes
     for(const p of motes){
       p.x+=p.vx;p.y+=p.vy;p.a+=p.da;
       if(p.x<0)p.x=1;if(p.x>1)p.x=0;
       if(p.y<0)p.y=1;if(p.y>1)p.y=0;
-      if(p.a<=0||p.a>=.7)p.da*=-1;
-      ctx.save();
-      ctx.globalAlpha=p.a;
-      ctx.shadowColor='rgba(255,220,100,.5)';ctx.shadowBlur=10;
-      ctx.fillStyle='rgba(255,232,155,.85)';
+      if(p.a<=0||p.a>=.65)p.da*=-1;
+      ctx.save();ctx.globalAlpha=p.a;
+      ctx.shadowColor='rgba(255,220,100,.4)';ctx.shadowBlur=8;
+      ctx.fillStyle='rgba(255,232,155,.8)';
       ctx.beginPath();ctx.arc(p.x*W,p.y*H,p.r,0,Math.PI*2);ctx.fill();
       ctx.restore();
     }
-
-    updateCursors(now);
-
-    // auto-cycle scenes
-    sceneT+=16;
-    if(sceneT>SCENE_DUR){
-      sceneT=0;sceneIdx=(sceneIdx+1)%chapterEls.length;
-      document.getElementById('demo-chapter').textContent=chapterEls[sceneIdx];
-      document.getElementById('demo-line').textContent=lineEls[sceneIdx];
-    }
-
+    // scene cycle
+    sT+=16;if(sT>5000){sT=0;sI=(sI+1)%chapters.length;
+      document.getElementById('demo-chapter').textContent=chapters[sI];
+      document.getElementById('demo-line').textContent=lines[sI];}
     // target
-    const tx=target.x*W, ty=target.y*H, tr=target.r*W;
+    const tx=target.x*W,ty=target.y*H,tr=target.r*W;
     const pulse=.65+.35*Math.sin(now*.0028);
     ctx.save();
     ctx.fillStyle=`rgba(255,200,60,${.1*pulse})`;
     ctx.beginPath();ctx.arc(tx,ty,tr,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle=`rgba(255,210,80,${.6*pulse})`;
-    ctx.lineWidth=1.5;
+    ctx.strokeStyle=`rgba(255,210,80,${.6*pulse})`;ctx.lineWidth=1.5;
     ctx.shadowColor='rgba(255,190,50,.5)';ctx.shadowBlur=12;
     ctx.beginPath();ctx.arc(tx,ty,tr,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle=`rgba(255,220,100,${.75*pulse})`;
-    ctx.font=`${Math.round(tr*.6)}px serif`;
+    ctx.shadowBlur=5;ctx.fillStyle=`rgba(255,220,100,${.8*pulse})`;
+    ctx.font=`${Math.round(tr*.6)}px Georgia,serif`;
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(target.label,tx,ty);
     ctx.restore();
-
     // cursors
     for(let i=0;i<cursors.length;i++){
-      const c=cursors[i], s=curState[i];
-      const cx=c.cx*W, cy=c.cy*H;
-      const elapsed=now-s.stillSince;
-      const prog=Math.min(1,elapsed/DWELL);
-      const dx=c.cx-target.x, dy=(c.cy-target.y)*.5625;
-      const onTarget=Math.sqrt(dx*dx+dy*dy)<=target.r;
-
+      const c=cursors[i],s=cst[i];
+      c.t+=c.sp;
+      const nx=.5+c.amp[0]*Math.sin(c.t+c.ph);
+      const ny=.5+c.amp[1]*Math.cos(c.t*1.3+c.ph);
+      const dx=nx-s.sx,dy=(ny-s.sy)*.5625;
+      if(Math.sqrt(dx*dx+dy*dy)>stillR){s.sx=nx;s.sy=ny;s.since=now;s.fired=false;}
+      c.cx=nx;c.cy=ny;
+      const cx2=nx*W,cy2=ny*H;
+      const prog=Math.min(1,(now-s.since)/dwellMs);
+      const ddx=nx-target.x,ddy=(ny-target.y)*.5625;
+      const onT=Math.sqrt(ddx*ddx+ddy*ddy)<=target.r;
       ctx.save();
-      ctx.shadowColor=c.col;ctx.shadowBlur=16;
-      ctx.fillStyle=c.col;
-      ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=c.col+'55';ctx.lineWidth=1.2;ctx.shadowBlur=8;
-      ctx.beginPath();ctx.arc(cx,cy,16,0,Math.PI*2);ctx.stroke();
-      if(onTarget&&prog>0.02){
+      ctx.shadowColor=c.col;ctx.shadowBlur=16;ctx.fillStyle=c.col;
+      ctx.beginPath();ctx.arc(cx2,cy2,5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=c.col+'55';ctx.lineWidth=1.2;ctx.shadowBlur=7;
+      ctx.beginPath();ctx.arc(cx2,cy2,15,0,Math.PI*2);ctx.stroke();
+      if(onT&&prog>.02){
         ctx.strokeStyle=c.col;ctx.lineWidth=2.5;ctx.shadowBlur=14;
-        ctx.beginPath();ctx.arc(cx,cy,16,-Math.PI/2,-Math.PI/2+prog*Math.PI*2);ctx.stroke();
-      }
+        ctx.beginPath();ctx.arc(cx2,cy2,15,-Math.PI/2,-Math.PI/2+prog*Math.PI*2);ctx.stroke();}
       ctx.restore();
     }
-
-    requestAnimationFrame(draw);
+    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(draw);
+  requestAnimationFrame(frame);
 })();
 
-// ── Scroll fade-in ────────────────────────────────────────
+// Scroll fade
 const obs=new IntersectionObserver(entries=>{
-  for(const e of entries) if(e.isIntersecting) e.target.classList.add('visible');
-},{threshold:.15});
+  for(const e of entries)if(e.isIntersecting)e.target.classList.add('visible');
+},{threshold:.12});
 document.querySelectorAll('.fade-up').forEach(el=>obs.observe(el));
 </script>
 </body>
