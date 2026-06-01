@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空間即舞台 — 沉浸式互動體驗</title>
+<style>
+/* ── Reset & Base ───────────────────────────────────────── */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --gold:#f0c060;--gold2:#c89030;
+  --bg:#080810;--bg2:#0d0d1f;
+  --text:#e8e8f0;--muted:#888;
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Segoe UI','PingFang TC','Microsoft YaHei','Noto Sans TC',
+              Helvetica,sans-serif;
+  line-height:1.7;overflow-x:hidden}
+
+/* ── Stars canvas ────────────────────────────────────────── */
+#stars-canvas{
+  position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ── Shared layout ───────────────────────────────────────── */
+.container{
+  position:relative;z-index:1;
+  max-width:960px;margin:0 auto;padding:0 24px}
+section{padding:96px 0}
+
+h2.sec-title{
+  font-size:clamp(22px,3.5vw,38px);font-weight:700;
+  color:var(--gold);letter-spacing:.06em;
+  margin-bottom:14px;text-align:center}
+.sec-sub{
+  text-align:center;color:var(--muted);
+  font-size:clamp(14px,1.8vw,17px);max-width:560px;
+  margin:0 auto 56px}
+
+/* ── Divider ─────────────────────────────────────────────── */
+.divider{
+  width:60px;height:2px;margin:0 auto 14px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+/* ── HERO ────────────────────────────────────────────────── */
+#hero{
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;padding:120px 24px 80px;
+  position:relative;z-index:1}
+
+.hero-badge{
+  display:inline-block;
+  border:1px solid rgba(240,192,96,.4);
+  border-radius:999px;padding:6px 18px;
+  font-size:12px;letter-spacing:.14em;color:var(--gold);
+  margin-bottom:32px;background:rgba(240,192,96,.06)}
+
+#hero h1{
+  font-size:clamp(36px,8vw,88px);
+  font-weight:800;letter-spacing:-.01em;
+  line-height:1.1;margin-bottom:22px;
+  background:linear-gradient(135deg,#fff 30%,var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text}
+
+.hero-sub{
+  font-size:clamp(15px,2.2vw,20px);color:rgba(232,232,240,.72);
+  max-width:600px;margin:0 auto 44px;line-height:1.6}
+
+.hero-cta{
+  display:inline-flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.btn-primary{
+  padding:15px 34px;border-radius:50px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  color:#000;font-size:15px;font-weight:700;letter-spacing:.04em;
+  text-decoration:none;transition:.2s;border:none;cursor:pointer}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(240,192,96,.35)}
+.btn-outline{
+  padding:15px 34px;border-radius:50px;
+  border:1.5px solid rgba(240,192,96,.45);
+  color:var(--gold);font-size:15px;font-weight:600;
+  text-decoration:none;transition:.2s;letter-spacing:.04em}
+.btn-outline:hover{border-color:var(--gold);background:rgba(240,192,96,.08)}
+
+.hero-scroll{
+  position:absolute;bottom:36px;left:50%;transform:translateX(-50%);
+  font-size:11px;color:rgba(255,255,255,.3);letter-spacing:.12em;
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+.scroll-line{
+  width:1px;height:36px;
+  background:linear-gradient(to bottom,transparent,rgba(240,192,96,.5));
+  animation:scroll-bob 2s ease-in-out infinite}
+@keyframes scroll-bob{0%,100%{opacity:.4;transform:scaleY(1)}50%{opacity:1;transform:scaleY(1.15)}}
+
+/* ── HOW IT WORKS ────────────────────────────────────────── */
+#how{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%)}
+.steps{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:28px}
+.step{
+  background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:20px;padding:32px 28px;
+  text-align:center;transition:.25s}
+.step:hover{border-color:rgba(240,192,96,.35);background:rgba(240,192,96,.04);
+  transform:translateY(-4px)}
+.step-icon{
+  font-size:42px;margin-bottom:18px;display:block;
+  filter:drop-shadow(0 0 18px rgba(240,192,96,.3))}
+.step-num{
+  font-size:11px;color:var(--gold);letter-spacing:.14em;
+  margin-bottom:8px;opacity:.7}
+.step h3{font-size:18px;font-weight:700;color:#fff;margin-bottom:10px}
+.step p{font-size:14px;color:var(--muted);line-height:1.65}
+
+/* ── USE CASES ───────────────────────────────────────────── */
+#cases{background:var(--bg)}
+.cases-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:24px}
+.case-card{
+  border-radius:20px;overflow:hidden;position:relative;
+  min-height:320px;display:flex;flex-direction:column;justify-content:flex-end;
+  transition:.3s;cursor:default}
+.case-card:hover{transform:translateY(-6px)}
+.case-bg{
+  position:absolute;inset:0;font-size:80px;
+  display:flex;align-items:center;justify-content:center;
+  opacity:.13}
+.case-church{background:linear-gradient(145deg,#0d1a3a,#1a0a2e)}
+.case-wedding{background:linear-gradient(145deg,#1a0a1a,#2a0a18)}
+.case-corp{background:linear-gradient(145deg,#0a1a12,#0a1a26)}
+.case-body{
+  position:relative;z-index:1;padding:28px;
+  background:linear-gradient(to top,rgba(0,0,0,.75) 60%,transparent)}
+.case-tag{
+  display:inline-block;border:1px solid rgba(240,192,96,.5);
+  border-radius:999px;padding:3px 12px;
+  font-size:11px;color:var(--gold);letter-spacing:.1em;margin-bottom:12px}
+.case-card h3{font-size:20px;font-weight:700;color:#fff;margin-bottom:8px}
+.case-card p{font-size:13px;color:rgba(255,255,255,.6);line-height:1.6}
+.case-features{
+  display:flex;flex-direction:column;gap:5px;margin-top:14px}
+.case-feat{
+  font-size:12px;color:rgba(240,192,96,.7);display:flex;align-items:center;gap:6px}
+.case-feat::before{content:'✦';font-size:8px}
+
+/* ── FEATURES ────────────────────────────────────────────── */
+#features{background:var(--bg2)}
+.features-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  gap:20px}
+.feat{
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;padding:28px 24px;transition:.2s}
+.feat:hover{border-color:rgba(240,192,96,.25);background:rgba(240,192,96,.03)}
+.feat-icon{font-size:28px;margin-bottom:14px;display:block}
+.feat h4{font-size:15px;font-weight:700;color:#fff;margin-bottom:6px}
+.feat p{font-size:13px;color:var(--muted);line-height:1.6}
+
+/* ── DEMO PREVIEW ────────────────────────────────────────── */
+#demo{background:var(--bg)}
+.demo-screen{
+  border:1px solid rgba(240,192,96,.2);border-radius:16px;
+  overflow:hidden;background:#000;aspect-ratio:16/9;
+  position:relative;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 24px 64px rgba(0,0,0,.6),0 0 0 1px rgba(240,192,96,.1)}
+.demo-inner{
+  width:100%;height:100%;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 30% 50%,#0a1500 0%,#000 70%)}
+canvas#demo-canvas{position:absolute;inset:0;width:100%;height:100%}
+.demo-chapter{
+  position:absolute;top:12%;left:50%;transform:translateX(-50%);
+  font-size:clamp(8px,1.4vw,14px);color:rgba(255,210,120,.7);
+  letter-spacing:.34em;white-space:nowrap}
+.demo-line{
+  position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);
+  font-size:clamp(13px,2.8vw,32px);color:#fff;white-space:nowrap;
+  text-shadow:0 0 40px rgba(255,200,100,.2);letter-spacing:.06em}
+.demo-cursor{
+  position:absolute;pointer-events:none;
+  width:14px;height:14px;border-radius:50%;
+  transform:translate(-50%,-50%)}
+.demo-badges{
+  display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;justify-content:center}
+.demo-badge{
+  font-size:12px;color:var(--muted);
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  border-radius:999px;padding:5px 14px}
+
+/* ── CTA / CONTACT ───────────────────────────────────────── */
+#contact{
+  background:linear-gradient(180deg,var(--bg2) 0%,var(--bg) 100%);
+  text-align:center}
+.contact-box{
+  max-width:580px;margin:0 auto;
+  background:rgba(240,192,96,.06);border:1px solid rgba(240,192,96,.22);
+  border-radius:24px;padding:52px 40px}
+.contact-box h2{font-size:clamp(22px,3.5vw,34px);font-weight:700;
+  color:#fff;margin-bottom:14px}
+.contact-box p{color:var(--muted);font-size:15px;margin-bottom:32px;line-height:1.7}
+.contact-info{
+  display:flex;flex-direction:column;gap:12px;
+  font-size:15px;color:rgba(240,192,96,.85)}
+.contact-row{display:flex;align-items:center;justify-content:center;gap:10px}
+
+/* ── Footer ─────────────────────────────────────────────── */
+footer{
+  text-align:center;padding:32px 24px;
+  border-top:1px solid rgba(255,255,255,.06);
+  font-size:12px;color:rgba(255,255,255,.22);
+  position:relative;z-index:1}
+
+/* ── Scroll fade-in ─────────────────────────────────────── */
+.fade-up{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
+.fade-up.visible{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+
+<!-- ── HERO ─────────────────────────────────────────────── -->
+<section id="hero">
+  <div class="hero-badge">AI 即時體感互動平台</div>
+  <h1>空間即舞台</h1>
+  <p class="hero-sub">
+    讓現場的每一個人，都成為故事的一部分。<br>
+    不需要手機、不需要 App —— 只要站在那裡，就能參與。
+  </p>
+  <div class="hero-cta">
+    <a href="#cases" class="btn-primary">看使用情境</a>
+    <a href="#contact" class="btn-outline">預約展示</a>
+  </div>
+  <div class="hero-scroll">
+    <div class="scroll-line"></div>
+    向下捲動
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ──────────────────────────────────────── -->
+<section id="how">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">三步驟，零學習成本</h2>
+    <p class="sec-sub">從裝置到啟動不超過 10 分鐘，現場觀眾完全不需要任何操作</p>
+    <div class="steps fade-up">
+      <div class="step">
+        <span class="step-icon">📡</span>
+        <div class="step-num">STEP 01</div>
+        <h3>相機開啟偵測</h3>
+        <p>一台筆電 + 相機，AI 即時偵測現場人員的站位與手勢，不需要標籤、不需要穿戴裝置。</p>
+      </div>
+      <div class="step">
+        <span class="step-icon">✋</span>
+        <div class="step-num">STEP 02</div>
+        <h3>手成為游標</h3>
+        <p>每個人的食指就是游標，對準畫面上的目標區域，停住兩秒，即可觸發下一個場景。</p>
+      </div>
+      <div class="step">
+        <span class="step-icon">✨</span>
+        <div class="step-num">STEP 03</div>
+        <h3>故事跟著走</h3>
+        <p>沉浸式場景、粒子特效、AI 生成背景圖，主持人只需坐在旁邊，觀眾自己推動故事。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── USE CASES ─────────────────────────────────────────── -->
+<section id="cases">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">適合哪些場合</h2>
+    <p class="sec-sub">每個需要「讓人記住」的活動，都適合</p>
+    <div class="cases-grid">
+
+      <div class="case-card case-church fade-up">
+        <div class="case-bg">⛪</div>
+        <div class="case-body">
+          <div class="case-tag">教會活動</div>
+          <h3>主日崇拜 · 特會 · 福音晚會</h3>
+          <p>聖經故事從旁白變成體驗。五千人的神蹟，讓現場的每個人都參與其中。</p>
+          <div class="case-features">
+            <div class="case-feat">現有 5 套聖經故事可選</div>
+            <div class="case-feat">主持人一鍵切換場景</div>
+            <div class="case-feat">可自訂台詞與背景圖</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-card case-wedding fade-up">
+        <div class="case-bg">💍</div>
+        <div class="case-body">
+          <div class="case-tag">婚禮典禮</div>
+          <h3>證婚 · 接待區 · 感謝片段</h3>
+          <p>賓客舉手見證誓言，畫面上金光綻放。把「觀禮」變成真正的「參與」。</p>
+          <div class="case-features">
+            <div class="case-feat">婚禮專屬互動場景</div>
+            <div class="case-feat">賓客舉手觸發儀式推進</div>
+            <div class="case-feat">客製化新人名字與誓言</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="case-card case-corp fade-up">
+        <div class="case-bg">🏢</div>
+        <div class="case-body">
+          <div class="case-tag">企業活動</div>
+          <h3>年會 · 頒獎典禮 · 培訓</h3>
+          <p>區域投票、即時問答、人數挑戰。讓員工從「在場」變成「貢獻者」。</p>
+          <div class="case-features">
+            <div class="case-feat">四區域投票即時顯示</div>
+            <div class="case-feat">倒數計時搶答系統</div>
+            <div class="case-feat">積分排行榜</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── DEMO PREVIEW ───────────────────────────────────────── -->
+<section id="demo">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">實際長什麼樣子</h2>
+    <p class="sec-sub">以下是投影在大螢幕上的畫面（動態模擬）</p>
+    <div class="demo-screen fade-up">
+      <div class="demo-inner">
+        <canvas id="demo-canvas"></canvas>
+        <div class="demo-chapter" id="demo-chapter">第三章  ·  獻上</div>
+        <div class="demo-line"   id="demo-line">將手中所有的，輕輕放下——</div>
+      </div>
+    </div>
+    <div class="demo-badges">
+      <span class="demo-badge">✦ 金色游標 = 右手</span>
+      <span class="demo-badge">✦ 藍色游標 = 左手</span>
+      <span class="demo-badge">✦ 圓圈 = 停留觸發目標</span>
+      <span class="demo-badge">✦ 弧形進度 = 停留倒數</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ───────────────────────────────────────────── -->
+<section id="features">
+  <div class="container">
+    <div class="divider"></div>
+    <h2 class="sec-title">技術亮點</h2>
+    <p class="sec-sub">幫你打造的不只是效果，是一套完整的現場互動系統</p>
+    <div class="features-grid fade-up">
+      <div class="feat">
+        <span class="feat-icon">🤖</span>
+        <h4>AI 即時偵測</h4>
+        <p>MediaPipe 手部 + 姿態偵測，30fps 不延遲，支援最多 4 隻手同時追蹤。</p>
+      </div>
+      <div class="feat">
+        <span class="feat-icon">🖼️</span>
+        <h4>AI 生成背景圖</h4>
+        <p>整合 Gemini / DALL-E 3，每個場景自動批次生成配套背景圖，存起來不重複用。</p>
+      </div>
+      <div class="feat">
+        <span class="feat-icon">✏️</span>
+        <h4>瀏覽器編輯故事</h4>
+        <p>內建故事編輯器，教會同工可直接在瀏覽器改台詞、換圖，不需要改程式碼。</p>
+      </div>
+      <div class="feat">
+        <span class="feat-icon">🎯</span>
+        <h4>停留觸發目標</h4>
+        <p>在畫面任意位置設置觸發圈，觀眾把手移過去停住 2 秒，故事自動推進。</p>
+      </div>
+      <div class="feat">
+        <span class="feat-icon">📺</span>
+        <h4>主持人控制台</h4>
+        <p>手機或平板開啟主持人頁面，即時看游標位置、人數分布，一鍵前進後退。</p>
+      </div>
+      <div class="feat">
+        <span class="feat-icon">🌐</span>
+        <h4>無需網路 / 無需 App</h4>
+        <p>完全本機運行，觀眾什麼都不用裝，用任何投影機連筆電就能啟動。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CONTACT ────────────────────────────────────────────── -->
+<section id="contact">
+  <div class="container">
+    <div class="contact-box fade-up">
+      <h2>讓我們為你量身打造</h2>
+      <p>
+        每個活動的需求不同。<br>
+        把你的想法告訴我們，我們一起想怎麼讓現場變得難忘。
+      </p>
+      <div class="contact-info">
+        <div class="contact-row">
+          <span>📧</span><span>winds00171@gmail.com</span>
+        </div>
+        <div class="contact-row" style="font-size:13px;color:var(--muted);margin-top:4px">
+          提供活動日期、場地大小、預計人數，我們會回覆報價與 demo 安排
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    © 2025 空間即舞台 Zone Games &nbsp;·&nbsp; 沉浸式互動體驗
+  </div>
+</footer>
+
+<script>
+// ── Stars background ──────────────────────────────────────
+(()=>{
+  const c=document.getElementById('stars-canvas'),ctx=c.getContext('2d');
+  let stars=[];
+  const resize=()=>{c.width=innerWidth;c.height=innerHeight};
+  resize(); addEventListener('resize',resize);
+  for(let i=0;i<220;i++) stars.push({
+    x:Math.random(),y:Math.random(),
+    r:.2+Math.random()*1.3,
+    a:Math.random()*Math.PI*2,
+    s:.003+Math.random()*.009
+  });
+  (function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    for(const s of stars){
+      s.a+=s.s;
+      const t=(Math.sin(s.a)+1)/2;
+      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${.12+t*.45})`;ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  })();
+})();
+
+// ── Demo canvas ───────────────────────────────────────────
+(()=>{
+  const cvs=document.getElementById('demo-canvas');
+  const ctx=cvs.getContext('2d');
+  let W,H;
+
+  function resize(){
+    const r=cvs.parentElement.getBoundingClientRect();
+    cvs.width=W=Math.round(r.width);
+    cvs.height=H=Math.round(r.height);
+  }
+  resize(); addEventListener('resize',resize);
+
+  // mote particles
+  const motes=[];
+  for(let i=0;i<90;i++) motes.push({
+    x:Math.random(),y:Math.random(),
+    r:.5+Math.random()*2,
+    vx:(Math.random()-.5)*.0003,
+    vy:(Math.random()-.5)*.0003,
+    a:Math.random()*.7,
+    da:(Math.random()-.5)*.004
+  });
+
+  // demo cursors
+  const cursors=[
+    {t:0,speed:.0007,phase:0,    amp:[.28,.16],col:'#ffd060'},
+    {t:0,speed:.0005,phase:2.1,  amp:[.22,.13],col:'#80e8ff'},
+  ];
+  const DWELL=2200, stillR=.04;
+  let curState=[
+    {stableX:.5,stableY:.5,stillSince:0,fired:false},
+    {stableX:.5,stableY:.5,stillSince:0,fired:false},
+  ];
+
+  const target={x:.5,y:.65,r:.072,label:'獻上'};
+
+  function updateCursors(now){
+    for(let i=0;i<cursors.length;i++){
+      const c=cursors[i];
+      c.t+=c.speed;
+      const nx=.5+c.amp[0]*Math.sin(c.t+c.phase);
+      const ny=.5+c.amp[1]*Math.cos(c.t*1.3+c.phase);
+      const s=curState[i];
+      const dx=nx-s.stableX, dy=(ny-s.stableY)*.5625;
+      if(Math.sqrt(dx*dx+dy*dy)>stillR){
+        s.stableX=nx;s.stableY=ny;s.stillSince=now;s.fired=false;
+      }
+      c.cx=nx;c.cy=ny;
+    }
+  }
+
+  const chapterEls=['第一章  ·  聚集','第二章  ·  飢餓','第三章  ·  獻上','第四章  ·  神蹟','第五章  ·  豐足'];
+  const lineEls=['曠野的夕陽正緩緩落下……','五千人聚集在曠野，','將手中所有的，輕輕放下——','餅——沒有少。魚——還在增加。','你手中的「不夠」，從來都夠了。'];
+  let sceneT=0,sceneIdx=0;
+  const SCENE_DUR=4500;
+
+  function draw(now){
+    if(!now) now=performance.now();
+    ctx.clearRect(0,0,W,H);
+
+    // golden ray bg
+    const g=ctx.createRadialGradient(W/2,0,0,W/2,H*.55,H*.9);
+    g.addColorStop(0,'rgba(255,210,70,.1)');
+    g.addColorStop(.5,'rgba(255,170,30,.03)');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+    // motes
+    for(const p of motes){
+      p.x+=p.vx;p.y+=p.vy;p.a+=p.da;
+      if(p.x<0)p.x=1;if(p.x>1)p.x=0;
+      if(p.y<0)p.y=1;if(p.y>1)p.y=0;
+      if(p.a<=0||p.a>=.7)p.da*=-1;
+      ctx.save();
+      ctx.globalAlpha=p.a;
+      ctx.shadowColor='rgba(255,220,100,.5)';ctx.shadowBlur=10;
+      ctx.fillStyle='rgba(255,232,155,.85)';
+      ctx.beginPath();ctx.arc(p.x*W,p.y*H,p.r,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+
+    updateCursors(now);
+
+    // auto-cycle scenes
+    sceneT+=16;
+    if(sceneT>SCENE_DUR){
+      sceneT=0;sceneIdx=(sceneIdx+1)%chapterEls.length;
+      document.getElementById('demo-chapter').textContent=chapterEls[sceneIdx];
+      document.getElementById('demo-line').textContent=lineEls[sceneIdx];
+    }
+
+    // target
+    const tx=target.x*W, ty=target.y*H, tr=target.r*W;
+    const pulse=.65+.35*Math.sin(now*.0028);
+    ctx.save();
+    ctx.fillStyle=`rgba(255,200,60,${.1*pulse})`;
+    ctx.beginPath();ctx.arc(tx,ty,tr,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=`rgba(255,210,80,${.6*pulse})`;
+    ctx.lineWidth=1.5;
+    ctx.shadowColor='rgba(255,190,50,.5)';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(tx,ty,tr,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=`rgba(255,220,100,${.75*pulse})`;
+    ctx.font=`${Math.round(tr*.6)}px serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(target.label,tx,ty);
+    ctx.restore();
+
+    // cursors
+    for(let i=0;i<cursors.length;i++){
+      const c=cursors[i], s=curState[i];
+      const cx=c.cx*W, cy=c.cy*H;
+      const elapsed=now-s.stillSince;
+      const prog=Math.min(1,elapsed/DWELL);
+      const dx=c.cx-target.x, dy=(c.cy-target.y)*.5625;
+      const onTarget=Math.sqrt(dx*dx+dy*dy)<=target.r;
+
+      ctx.save();
+      ctx.shadowColor=c.col;ctx.shadowBlur=16;
+      ctx.fillStyle=c.col;
+      ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=c.col+'55';ctx.lineWidth=1.2;ctx.shadowBlur=8;
+      ctx.beginPath();ctx.arc(cx,cy,16,0,Math.PI*2);ctx.stroke();
+      if(onTarget&&prog>0.02){
+        ctx.strokeStyle=c.col;ctx.lineWidth=2.5;ctx.shadowBlur=14;
+        ctx.beginPath();ctx.arc(cx,cy,16,-Math.PI/2,-Math.PI/2+prog*Math.PI*2);ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+
+// ── Scroll fade-in ────────────────────────────────────────
+const obs=new IntersectionObserver(entries=>{
+  for(const e of entries) if(e.isIntersecting) e.target.classList.add('visible');
+},{threshold:.15});
+document.querySelectorAll('.fade-up').forEach(el=>obs.observe(el));
+</script>
+</body>
+</html>
