@@ -1,8 +1,10 @@
 """
 story_server.py — 沉浸式敘事體驗伺服器
 
-  python story_server.py           ← 相機模式
-  python story_server.py --demo    ← 無相機測試
+  python story_server.py                     ← 教會模式（相機）
+  python story_server.py --demo              ← 教會模式（無相機測試）
+  python story_server.py --preset wedding    ← 婚禮模式（相機）
+  python story_server.py --preset wedding --demo
 
 瀏覽器：
   大螢幕  →  http://localhost:8768/story.html
@@ -80,7 +82,20 @@ def get_zone(x, y):
 #                  none       只能手動推進（主持人按下一章）
 # ══════════════════════════════════════════════════════════════
 
+PRESET_FILES = {
+    'church':  BASE_DIR / 'story.json',
+    'wedding': BASE_DIR / 'wedding_story.json',
+}
 STORY_FILE = BASE_DIR / 'story.json'
+
+def _resolve_story_file(preset: str | None):
+    global STORY_FILE
+    if preset and preset in PRESET_FILES:
+        STORY_FILE = PRESET_FILES[preset]
+    elif preset:
+        candidate = BASE_DIR / f'{preset}_story.json'
+        if candidate.exists():
+            STORY_FILE = candidate
 
 def _load_story_file():
     global STORY
@@ -89,9 +104,9 @@ def _load_story_file():
             data = json.loads(STORY_FILE.read_text(encoding='utf-8'))
             if isinstance(data, list) and data:
                 STORY = data
-                print(f"已從 story.json 載入故事（{len(STORY)} 個場景）")
+                print(f"已從 {STORY_FILE.name} 載入故事（{len(STORY)} 個場景）")
         except Exception as e:
-            print(f"story.json 讀取失敗，使用預設：{e}")
+            print(f"{STORY_FILE.name} 讀取失敗，使用預設：{e}")
 
 def _save_story_file():
     STORY_FILE.write_text(
@@ -386,10 +401,21 @@ async def main_async(demo: bool):
     async with ws_serve(ws_handler, "0.0.0.0", 8767):
         await asyncio.Future()
 
+def _get_arg(flag: str) -> str | None:
+    for i, a in enumerate(sys.argv[1:], 1):
+        if a == flag and i < len(sys.argv):
+            return sys.argv[i + 1]
+        if a.startswith(flag + '='):
+            return a.split('=', 1)[1]
+    return None
+
 def main():
-    demo = '--demo' in sys.argv
+    demo   = '--demo' in sys.argv
+    preset = _get_arg('--preset')
+    _resolve_story_file(preset)
     ensure_model()
-    print("故事引擎 — DEMO 模式" if demo else "故事引擎 — 相機模式")
+    label = f"婚禮模式" if preset == 'wedding' else ("DEMO 模式" if demo else "相機模式")
+    print(f"故事引擎 — {label}" + (f" [{STORY_FILE.name}]" if preset else ""))
     try:
         asyncio.run(main_async(demo))
     except KeyboardInterrupt:
