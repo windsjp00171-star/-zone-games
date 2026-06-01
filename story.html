@@ -4,257 +4,339 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>沉浸式敘事</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#000;overflow:hidden;width:100vw;height:100vh;
-  font-family:'Georgia','Palatino Linotype','STSong','STKaiti','KaiTi','SimSun',serif}
+body{
+  background:#000;overflow:hidden;width:100vw;height:100vh;
+  font-family:'Noto Serif TC','Georgia','STSong','STKaiti','KaiTi',serif}
 
 #scene-bg{
   position:fixed;inset:0;
-  transition:background-color 4s ease;
+  transition:background-color 3.5s ease;
   background-size:cover;background-position:center;background-repeat:no-repeat;
   z-index:0}
-
-/* 有背景圖時加一層半透明黑，讓文字可讀 */
 #img-dim{
   position:fixed;inset:0;
   background:rgba(0,0,0,0);
   transition:background 2.5s ease;
   pointer-events:none;z-index:2}
-#img-dim.on{background:rgba(0,0,0,0.48)}
+#img-dim.on{background:rgba(0,0,0,0.5)}
 
 canvas#fx{
-  position:fixed;inset:0;
-  pointer-events:none;z-index:3;
+  position:fixed;inset:0;pointer-events:none;z-index:3;
   transition:opacity 2s ease}
-
 #overlay{
-  position:fixed;inset:0;
-  background:rgba(0,0,0,0);
-  transition:background-color 1.3s ease;
+  position:fixed;inset:0;background:rgba(0,0,0,0);
+  transition:background-color 1.4s ease;
   pointer-events:none;z-index:20}
 #overlay.black{background:rgba(0,0,0,1)}
 
-/* 游標畫布 — 永遠在最上層 */
-canvas#cursor-canvas{
-  position:fixed;inset:0;
-  pointer-events:none;z-index:30}
+canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 
+/* ── 工具列（靜止 4s 後淡出）── */
+#ui-bar{
+  position:fixed;top:16px;right:20px;
+  display:flex;gap:10px;z-index:40;
+  opacity:.55;transition:opacity .3s}
+#ui-bar:hover{opacity:1}
+#ui-bar.hidden{opacity:0}
+.ui-btn{
+  width:36px;height:36px;border-radius:50%;
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);
+  color:rgba(255,255,255,.75);font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.2s;backdrop-filter:blur(4px)}
+.ui-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+
+/* ── 章節標題 ── */
 #chapter-title{
   position:fixed;top:7vh;left:50%;transform:translateX(-50%);
-  font-size:clamp(12px,1.7vw,20px);
-  color:rgba(255,210,120,.72);
-  letter-spacing:.38em;text-align:center;white-space:nowrap;
-  opacity:0;transition:opacity 2.5s ease;
-  text-shadow:0 0 24px rgba(255,180,60,.35);
+  font-size:clamp(11px,1.5vw,18px);font-weight:300;
+  color:rgba(255,210,120,.68);
+  letter-spacing:.42em;text-align:center;white-space:nowrap;
+  opacity:0;transition:opacity 2.8s ease;
+  text-shadow:0 0 30px rgba(255,180,60,.28);
   z-index:10}
 #chapter-title.show{opacity:1}
 
+/* ── 台詞 ── */
 #narration-wrap{
   position:fixed;top:50%;left:50%;
   transform:translate(-50%,-50%);
-  text-align:center;width:84vw;z-index:10}
+  text-align:center;width:82vw;z-index:10}
 #narration-line{
-  font-size:clamp(20px,4.2vw,60px);
-  color:#fff;line-height:1.6;
-  opacity:0;transition:opacity 1.3s ease;
-  text-shadow:0 0 70px rgba(255,200,100,.22),0 2px 10px rgba(0,0,0,.85);
-  letter-spacing:.06em}
-#narration-line.show{opacity:1}
+  font-size:clamp(20px,4vw,58px);
+  font-weight:300;
+  color:#fff;line-height:1.65;
+  text-shadow:0 0 80px rgba(255,200,100,.18),0 2px 12px rgba(0,0,0,.9);
+  letter-spacing:.08em;min-height:1.65em}
 
+/* 逐字動畫 */
+.ch{
+  opacity:0;display:inline-block;
+  transform:translateY(12px);
+  transition:opacity .38s ease, transform .38s ease}
+.ch.in{opacity:1;transform:translateY(0)}
+
+/* ── 人數點 ── */
 #people-row{
   position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);
-  display:flex;gap:9px;align-items:center;
-  z-index:10;min-height:12px}
+  display:flex;gap:8px;align-items:center;
+  z-index:10;min-height:10px}
 .pdot{
-  width:6px;height:6px;border-radius:50%;
-  background:rgba(255,255,255,.45);
-  animation:pd 2.6s ease-in-out infinite}
+  width:5px;height:5px;border-radius:50%;
+  background:rgba(255,255,255,.32);
+  animation:pd 2.8s ease-in-out infinite}
 @keyframes pd{
-  0%,100%{opacity:.25;transform:scale(1)}
-  50%{opacity:.75;transform:scale(1.5)}}
+  0%,100%{opacity:.18;transform:scale(1)}
+  50%{opacity:.6;transform:scale(1.5)}}
 
+/* ── 場景編號 ── */
 #scene-num{
-  position:fixed;bottom:3vh;right:3vw;
-  font-size:11px;color:rgba(255,255,255,.2);
-  letter-spacing:.12em;z-index:10}
+  position:fixed;bottom:2.8vh;right:2.8vw;
+  font-size:10px;color:rgba(255,255,255,.16);
+  letter-spacing:.14em;z-index:10;font-weight:300}
 </style>
 </head>
 <body>
+
 <div id="scene-bg"></div>
 <div id="img-dim"></div>
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
 <canvas id="cursor-canvas"></canvas>
+
+<div id="ui-bar">
+  <button class="ui-btn" id="audio-btn" title="音效">🔇</button>
+  <button class="ui-btn" id="fs-btn"    title="全螢幕">⛶</button>
+</div>
+
 <div id="chapter-title"></div>
 <div id="narration-wrap"><div id="narration-line"></div></div>
 <div id="people-row"></div>
 <div id="scene-num"></div>
 
 <script>
-// ── Story WebSocket ────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+//  Story WebSocket
+// ══════════════════════════════════════════════════════════════
 const ws = new WebSocket(`ws://${location.hostname}:8767`);
 
-// ── Particle Canvas ───────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+//  Ambient Audio（Web Audio API 合成，不需音訊檔案）
+// ══════════════════════════════════════════════════════════════
+const Ambient = (() => {
+  let _ctx = null, _nodes = [], _muted = true, _cur = '';
+
+  // 每種特效對應的和聲比例（以根音為 1）
+  const CHORDS = {
+    stars:        { base: 196,   ratios: [1, 1.5, 2, 3, 4],          vol: 0.028 },
+    embers:       { base: 110,   ratios: [1, 1.333, 1.498, 2],       vol: 0.030 },
+    golden_ray:   { base: 174.6, ratios: [1, 1.25, 1.5, 2, 2.5],    vol: 0.032 },
+    bread_rain:   { base: 261.6, ratios: [1, 1.25, 1.498, 2],        vol: 0.026 },
+    golden_bloom: { base: 261.6, ratios: [1, 1.25, 1.5, 1.875, 2.5],vol: 0.036 },
+  };
+
+  function _init() {
+    if (_ctx) return;
+    _ctx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function _stop(dur = 2.0) {
+    const snap = _nodes; _nodes = [];
+    snap.forEach(n => {
+      if (n.gain) {
+        try {
+          n.gain.cancelScheduledValues(_ctx.currentTime);
+          n.gain.setValueAtTime(n.gain.value, _ctx.currentTime);
+          n.gain.linearRampToValueAtTime(0, _ctx.currentTime + dur);
+        } catch(e){}
+      }
+    });
+    setTimeout(() => snap.forEach(n => { try { n.disconnect(); } catch(e){} }), (dur + .5) * 1000);
+  }
+
+  function play(effect) {
+    _init();
+    if (_muted || !_ctx || effect === _cur) return;
+    _cur = effect;
+    _stop();
+    const p = CHORDS[effect];
+    if (!p) return;
+
+    const master = _ctx.createGain();
+    master.gain.setValueAtTime(0, _ctx.currentTime);
+    master.gain.linearRampToValueAtTime(p.vol, _ctx.currentTime + 5);
+    master.connect(_ctx.destination);
+    _nodes.push(master);
+
+    p.ratios.forEach((r, i) => {
+      const osc = _ctx.createOscillator();
+      const g   = _ctx.createGain();
+      const lfo = _ctx.createOscillator();
+      const lg  = _ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.value = p.base * r * (1 + (i % 2 === 0 ? 0.0025 : -0.0025));
+      g.gain.value = (1 / p.ratios.length) * (i === 0 ? 1.1 : 0.85);
+
+      lfo.frequency.value = 0.14 + i * 0.07;
+      lg.gain.value = 0.7 + i * 0.4;
+
+      lfo.connect(lg); lg.connect(osc.frequency);
+      osc.connect(g);  g.connect(master);
+      osc.start(); lfo.start();
+      _nodes.push(osc, g, lfo, lg);
+    });
+  }
+
+  function setMute(v) {
+    _muted = v;
+    if (_muted) { _cur = ''; _stop(); }
+  }
+
+  return { play, setMute, get muted() { return _muted; }, init: _init };
+})();
+
+// ══════════════════════════════════════════════════════════════
+//  粒子畫布
+// ══════════════════════════════════════════════════════════════
 const canvas = document.getElementById('fx');
 const ctx    = canvas.getContext('2d');
 let W = 0, H = 0;
-function resize(){
+function resize() {
   W = canvas.width  = window.innerWidth;
   H = canvas.height = window.innerHeight;
 }
 resize();
 window.addEventListener('resize', () => { resize(); resizeCursorCanvas(); initEffect(activeEffect); });
 
-// ── Particle Engine ───────────────────────────────────────
-let particles   = [];
-let activeEffect = '';
+// ── 粒子工廠 ────────────────────────────────────────────────
+let particles = [], activeEffect = '';
 
 const spawn = {
   star() {
     return { type:'star',
       x:Math.random()*W, y:Math.random()*H,
-      r:Math.random()*1.4+.3,
-      vx:(Math.random()-.5)*.18, vy:(Math.random()-.5)*.18,
-      a:Math.random(), da:(Math.random()-.5)*.008 };
+      r:Math.random()*1.6+.3,
+      vx:(Math.random()-.5)*.16, vy:(Math.random()-.5)*.16,
+      a:Math.random(), da:(Math.random()-.5)*.007 };
   },
   ember() {
     return { type:'ember',
-      x:Math.random()*W, y:H+Math.random()*100,
-      r:Math.random()*2.2+.8,
-      vx:(Math.random()-.5)*.9, vy:-(Math.random()*1.4+.5),
-      a:Math.random()*.7+.3,
-      hue:20+Math.random()*30 };
+      x:Math.random()*W, y:H+Math.random()*120,
+      r:Math.random()*2.4+.8,
+      vx:(Math.random()-.5)*1.0, vy:-(Math.random()*1.5+.6),
+      a:Math.random()*.75+.25, hue:18+Math.random()*28 };
   },
   mote() {
     return { type:'mote',
-      x:W/2+(Math.random()-.5)*W*.75, y:Math.random()*H,
-      r:Math.random()*2+.5,
-      vx:(Math.random()-.5)*.25, vy:(Math.random()-.5)*.25,
-      a:Math.random()*.7, da:(Math.random()-.5)*.006 };
+      x:W/2+(Math.random()-.5)*W*.8, y:Math.random()*H,
+      r:Math.random()*2.2+.5,
+      vx:(Math.random()-.5)*.22, vy:(Math.random()-.5)*.22,
+      a:Math.random()*.75, da:(Math.random()-.5)*.005 };
   },
   bread() {
     return { type:'bread',
-      x:Math.random()*W, y:-20-Math.random()*200,
+      x:Math.random()*W, y:-24-Math.random()*220,
       r:Math.random()*10+7,
       vx:(Math.random()-.5)*.5, vy:Math.random()*1.5+.7,
       a:Math.random()*.5+.4,
-      rot:Math.random()*Math.PI*2, dr:(Math.random()-.5)*.04,
-      isFish:Math.random()<.3 };
+      rot:Math.random()*Math.PI*2, dr:(Math.random()-.5)*.038,
+      isFish:Math.random()<.28 };
   },
   bloom() {
     return { type:'bloom',
-      x:W/2+(Math.random()-.5)*W*.55,
-      y:H/2+(Math.random()-.5)*H*.55,
-      r:Math.random()*20+5, vr:Math.random()*2.5+.8,
-      a:Math.random()*.3+.1 };
+      x:W/2+(Math.random()-.5)*W*.6,
+      y:H/2+(Math.random()-.5)*H*.6,
+      r:Math.random()*22+5, vr:Math.random()*2.6+.8,
+      a:Math.random()*.35+.1 };
   },
 };
 
 function initEffect(eff) {
   activeEffect = eff;
   particles = [];
-  if (eff==='stars')       { for(let i=0;i<170;i++) particles.push(spawn.star()); }
-  else if(eff==='embers')  { for(let i=0;i<90;i++)  particles.push(spawn.ember()); }
-  else if(eff==='golden_ray'){ for(let i=0;i<130;i++) particles.push(spawn.mote()); }
-  else if(eff==='bread_rain'){ for(let i=0;i<60;i++)  particles.push(spawn.bread()); }
-  else if(eff==='golden_bloom'){
-    for(let i=0;i<160;i++) particles.push(spawn.star());
-    for(let i=0;i<38;i++)  particles.push(spawn.bloom());
+  if      (eff==='stars')        { for(let i=0;i<250;i++) particles.push(spawn.star()); }
+  else if (eff==='embers')       { for(let i=0;i<110;i++) particles.push(spawn.ember()); }
+  else if (eff==='golden_ray')   { for(let i=0;i<150;i++) particles.push(spawn.mote()); }
+  else if (eff==='bread_rain')   { for(let i=0;i<65;i++)  particles.push(spawn.bread()); }
+  else if (eff==='golden_bloom') {
+    for(let i=0;i<190;i++) particles.push(spawn.star());
+    for(let i=0;i<44;i++)  particles.push(spawn.bloom());
   }
 }
 
 function updateParticles() {
   for (const p of particles) {
-    if (p.type==='star') {
-      p.x+=p.vx; p.y+=p.vy; p.a+=p.da;
-      if(p.a<=0||p.a>=1) p.da*=-1;
-      if(p.x<-10) p.x=W+10; if(p.x>W+10) p.x=-10;
-      if(p.y<-10) p.y=H+10; if(p.y>H+10) p.y=-10;
-    } else if(p.type==='ember') {
-      p.x+=p.vx; p.y+=p.vy; p.a-=.0022;
-      if(p.y<-20||p.a<=0) Object.assign(p,spawn.ember());
-    } else if(p.type==='mote') {
-      p.x+=p.vx; p.y+=p.vy; p.a+=p.da;
-      if(p.a<=0||p.a>=.78) p.da*=-1;
-    } else if(p.type==='bread') {
-      p.x+=p.vx; p.y+=p.vy; p.rot+=p.dr;
-      if(p.y>H+30) Object.assign(p,spawn.bread());
-    } else if(p.type==='bloom') {
-      p.r+=p.vr; p.a-=.0022;
-      if(p.a<=0) Object.assign(p,spawn.bloom());
-    }
+    if      (p.type==='star')  { p.x+=p.vx; p.y+=p.vy; p.a+=p.da; if(p.a<=0||p.a>=1)p.da*=-1; if(p.x<-12)p.x=W+12;if(p.x>W+12)p.x=-12;if(p.y<-12)p.y=H+12;if(p.y>H+12)p.y=-12; }
+    else if (p.type==='ember') { p.x+=p.vx; p.y+=p.vy; p.a-=.0020; if(p.y<-22||p.a<=0) Object.assign(p,spawn.ember()); }
+    else if (p.type==='mote')  { p.x+=p.vx; p.y+=p.vy; p.a+=p.da; if(p.a<=0||p.a>=.78)p.da*=-1; }
+    else if (p.type==='bread') { p.x+=p.vx; p.y+=p.vy; p.rot+=p.dr; if(p.y>H+32)Object.assign(p,spawn.bread()); }
+    else if (p.type==='bloom') { p.r+=p.vr; p.a-=.0020; if(p.a<=0)Object.assign(p,spawn.bloom()); }
   }
 }
 
 function drawParticles() {
   ctx.clearRect(0,0,W,H);
 
-  if(activeEffect==='golden_ray') {
-    const g=ctx.createRadialGradient(W/2,0,0,W/2,H*.5,H*.85);
-    g.addColorStop(0,'rgba(255,210,70,.13)');
-    g.addColorStop(.5,'rgba(255,170,30,.04)');
-    g.addColorStop(1,'rgba(0,0,0,0)');
+  if (activeEffect==='golden_ray') {
+    const g=ctx.createRadialGradient(W/2,0,0,W/2,H*.5,H*.9);
+    g.addColorStop(0,'rgba(255,215,70,.15)'); g.addColorStop(.5,'rgba(255,175,35,.05)'); g.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   }
-  if(activeEffect==='golden_bloom') {
-    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.58);
-    g.addColorStop(0,'rgba(255,200,55,.13)');
-    g.addColorStop(1,'rgba(0,0,0,0)');
+  if (activeEffect==='golden_bloom') {
+    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.6);
+    g.addColorStop(0,'rgba(255,200,55,.15)'); g.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   }
 
   for (const p of particles) {
-    if(p.a<=0) continue;
-    ctx.save();
-    ctx.globalAlpha=Math.min(1,p.a);
+    if (p.a<=0) continue;
+    ctx.save(); ctx.globalAlpha=Math.min(1,p.a);
     switch(p.type) {
       case 'star':
-        ctx.shadowColor='rgba(200,220,255,.9)'; ctx.shadowBlur=8;
+        ctx.shadowColor='rgba(200,225,255,.95)'; ctx.shadowBlur=10;
         ctx.fillStyle='#fff';
-        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
-        break;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
       case 'ember':
-        ctx.shadowColor=`hsl(${p.hue},100%,65%)`; ctx.shadowBlur=10;
-        ctx.fillStyle=`hsl(${p.hue},100%,62%)`;
-        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
-        break;
+        ctx.shadowColor=`hsl(${p.hue},100%,65%)`; ctx.shadowBlur=12;
+        ctx.fillStyle=`hsl(${p.hue},100%,60%)`;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
       case 'mote':
-        ctx.shadowColor='rgba(255,220,100,.6)'; ctx.shadowBlur=14;
-        ctx.fillStyle='rgba(255,232,155,.9)';
-        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
-        break;
+        ctx.shadowColor='rgba(255,220,100,.65)'; ctx.shadowBlur=16;
+        ctx.fillStyle='rgba(255,232,155,.92)';
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
       case 'bread':
         ctx.translate(p.x,p.y); ctx.rotate(p.rot);
-        if(p.isFish) {
-          ctx.fillStyle='rgba(155,135,95,.88)';
+        if (p.isFish) {
+          ctx.fillStyle='rgba(155,135,95,.9)';
           ctx.beginPath(); ctx.ellipse(0,0,p.r*1.6,p.r*.8,0,0,Math.PI*2); ctx.fill();
-          ctx.fillStyle='rgba(130,110,70,.88)';
-          ctx.beginPath();
-          ctx.moveTo(p.r*1.3,0); ctx.lineTo(p.r*2,-p.r*.6); ctx.lineTo(p.r*2,p.r*.6);
-          ctx.closePath(); ctx.fill();
+          ctx.fillStyle='rgba(130,110,70,.9)';
+          ctx.beginPath(); ctx.moveTo(p.r*1.3,0); ctx.lineTo(p.r*2,-p.r*.6); ctx.lineTo(p.r*2,p.r*.6); ctx.closePath(); ctx.fill();
         } else {
           const bw=p.r*2,bh=p.r*1.2;
-          ctx.fillStyle='rgba(190,145,60,.88)';
+          ctx.fillStyle='rgba(192,148,62,.9)';
           ctx.beginPath();
-          if(ctx.roundRect) ctx.roundRect(-bw/2,-bh/2,bw,bh,p.r*.35);
-          else ctx.rect(-bw/2,-bh/2,bw,bh);
+          if(ctx.roundRect) ctx.roundRect(-bw/2,-bh/2,bw,bh,p.r*.35); else ctx.rect(-bw/2,-bh/2,bw,bh);
           ctx.fill();
         }
         break;
       case 'bloom':
-        ctx.strokeStyle=`rgba(255,195,55,${p.a})`;
-        ctx.lineWidth=1.5;
-        ctx.shadowColor='rgba(255,175,35,.4)'; ctx.shadowBlur=8;
-        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.stroke();
-        break;
+        ctx.strokeStyle=`rgba(255,198,58,${p.a})`; ctx.lineWidth=1.8;
+        ctx.shadowColor='rgba(255,178,38,.45)'; ctx.shadowBlur=10;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.stroke(); break;
     }
     ctx.restore();
   }
 }
 
-// ── Cursor Canvas ─────────────────────────────────────────
-const cc  = document.getElementById('cursor-canvas');
+// ══════════════════════════════════════════════════════════════
+//  游標畫布
+// ══════════════════════════════════════════════════════════════
+const cc   = document.getElementById('cursor-canvas');
 const cctx = cc.getContext('2d');
 let CW = 0, CH = 0;
 
@@ -264,62 +346,50 @@ function resizeCursorCanvas() {
 }
 resizeCursorCanvas();
 
-// Right=gold  Left=ice-blue
-const CURSOR_COLOR = { Right: '#ffd060', Left: '#80e8ff' };
-const DWELL_MS     = 2000;    // ms to dwell before trigger
-const STILL_NORM   = 0.038;   // stillness radius in normalised coords
+const CURSOR_COLOR = { Right:'#ffd060', Left:'#80e8ff' };
+const DWELL_MS     = 2000;
+const STILL_NORM   = 0.038;
 
-const cursorState = {};       // id → {x,y,hand, stableX,stableY,stillSince,fired}
-let currentTargets = [];      // from scene.targets
+const cursorState = {};
+let currentTargets = [];
+
+// 觸發爆發特效
+const fireBursts = [];
+function addBurst(x, y, col) { fireBursts.push({x, y, col, t: performance.now()}); }
 
 function _cursorMoved(s, nx, ny) {
-  const dx = nx - s.stableX;
-  const dy = (ny - s.stableY) * (CH / CW);
-  return Math.sqrt(dx*dx + dy*dy) > STILL_NORM;
+  const dx = nx - s.stableX, dy = (ny - s.stableY) * (CH/CW);
+  return Math.sqrt(dx*dx+dy*dy) > STILL_NORM;
 }
-
 function updateCursorData(arr) {
-  const now = performance.now();
-  const seen = new Set();
+  const now = performance.now(), seen = new Set();
   for (const c of arr) {
-    const id = c.id;
-    seen.add(id);
-    if (!cursorState[id]) {
-      cursorState[id] = {
-        x: c.x, y: c.y, hand: c.hand,
-        stableX: c.x, stableY: c.y,
-        stillSince: now, fired: false
-      };
+    seen.add(c.id);
+    if (!cursorState[c.id]) {
+      cursorState[c.id] = {x:c.x,y:c.y,hand:c.hand,stableX:c.x,stableY:c.y,stillSince:now,fired:false};
     } else {
-      const s = cursorState[id];
-      if (_cursorMoved(s, c.x, c.y)) {
-        s.stableX = c.x; s.stableY = c.y;
-        s.stillSince = now;
-        s.fired = false;
-      }
-      s.x = c.x; s.y = c.y; s.hand = c.hand;
+      const s = cursorState[c.id];
+      if (_cursorMoved(s, c.x, c.y)) { s.stableX=c.x; s.stableY=c.y; s.stillSince=now; s.fired=false; }
+      s.x=c.x; s.y=c.y; s.hand=c.hand;
     }
   }
-  for (const k of Object.keys(cursorState)) {
-    if (!seen.has(+k)) delete cursorState[k];
-  }
+  for (const k of Object.keys(cursorState)) { if (!seen.has(+k)) delete cursorState[k]; }
 }
 
 function _inTarget(s, t) {
-  const dx = s.x - t.x;
-  const dy = (s.y - t.y) * (CH / CW);
-  return Math.sqrt(dx*dx + dy*dy) <= t.r;
+  const dx=s.x-t.x, dy=(s.y-t.y)*(CH/CW);
+  return Math.sqrt(dx*dx+dy*dy) <= t.r;
 }
 
 function checkDwellTriggers(now) {
   if (!currentTargets.length) return;
   for (const s of Object.values(cursorState)) {
     if (s.fired) continue;
-    const elapsed = now - s.stillSince;
-    if (elapsed < DWELL_MS) continue;
+    if (now - s.stillSince < DWELL_MS) continue;
     for (const t of currentTargets) {
       if (_inTarget(s, t)) {
         s.fired = true;
+        addBurst(t.x, t.y, CURSOR_COLOR[s.hand] || '#ffd060');
         _fireCursorAction(t);
         break;
       }
@@ -334,133 +404,119 @@ function _fireCursorAction(t) {
   else if (t.action === 'goto') ws.send(JSON.stringify({cmd:'goto', idx: t.idx||0}));
 }
 
-function drawCursors(now) {
-  cctx.clearRect(0, 0, CW, CH);
-  if (!CW) return;
-
-  // ── targets ──
-  for (const t of currentTargets) {
-    const tx = t.x * CW, ty = t.y * CH;
-    const tr = t.r * CW;
-    const pulse = 0.65 + 0.35 * Math.sin(now * 0.0028);
-
-    cctx.save();
-    // fill
-    cctx.fillStyle = `rgba(255,200,60,${0.07 * pulse})`;
-    cctx.beginPath(); cctx.arc(tx, ty, tr, 0, Math.PI*2); cctx.fill();
-    // ring
-    cctx.strokeStyle = `rgba(255,210,80,${0.55 * pulse})`;
-    cctx.lineWidth = 2;
-    cctx.shadowColor = 'rgba(255,190,50,.65)';
-    cctx.shadowBlur = 16;
-    cctx.beginPath(); cctx.arc(tx, ty, tr, 0, Math.PI*2); cctx.stroke();
-    // outer shimmer ring
-    cctx.strokeStyle = `rgba(255,220,120,${0.22 * pulse})`;
-    cctx.lineWidth = 1;
-    cctx.shadowBlur = 6;
-    cctx.beginPath(); cctx.arc(tx, ty, tr * 1.18, 0, Math.PI*2); cctx.stroke();
-    // label
-    if (t.label) {
-      const fs = Math.max(14, Math.round(tr * 0.52));
-      cctx.shadowBlur = 10;
-      cctx.fillStyle = `rgba(255,225,120,${0.82 * pulse})`;
-      cctx.font = `${fs}px Georgia,serif`;
-      cctx.textAlign = 'center';
-      cctx.textBaseline = 'middle';
-      cctx.fillText(t.label, tx, ty);
-    }
-    cctx.restore();
-  }
-
-  // ── cursors ──
-  for (const s of Object.values(cursorState)) {
-    const cx = s.x * CW, cy = s.y * CH;
-    const col = CURSOR_COLOR[s.hand] || '#fff';
-    const elapsed = now - s.stillSince;
-    const progress = Math.min(1, elapsed / DWELL_MS);
-
-    // is cursor inside any target?
-    const onTarget = currentTargets.some(t => _inTarget(s, t));
-
-    cctx.save();
-
-    // glow dot
-    cctx.shadowColor = col; cctx.shadowBlur = 20;
-    cctx.fillStyle = col;
-    cctx.beginPath(); cctx.arc(cx, cy, 7, 0, Math.PI*2); cctx.fill();
-
-    // idle outer ring
-    cctx.strokeStyle = col + '66';
-    cctx.lineWidth = 1.5;
-    cctx.shadowBlur = 10;
-    cctx.beginPath(); cctx.arc(cx, cy, 22, 0, Math.PI*2); cctx.stroke();
-
-    // dwell progress arc (only when on a target)
-    if (onTarget && progress > 0.015) {
-      cctx.strokeStyle = col;
-      cctx.lineWidth = 3.5;
-      cctx.shadowColor = col; cctx.shadowBlur = 18;
-      cctx.beginPath();
-      cctx.arc(cx, cy, 22, -Math.PI/2, -Math.PI/2 + progress * Math.PI*2);
-      cctx.stroke();
-    }
-
-    // completion flash
-    if (onTarget && progress >= 1) {
-      cctx.strokeStyle = col + 'cc';
-      cctx.lineWidth = 2;
-      cctx.shadowBlur = 28;
-      cctx.beginPath(); cctx.arc(cx, cy, 30, 0, Math.PI*2); cctx.stroke();
-    }
-
-    cctx.restore();
-  }
-}
-
-// ── Hand-raise hint ──────────────────────────────────────
-// When scene has targets but no hand is detected, prompt audience.
+// ── 手部提示 ─────────────────────────────────────────────────
 let noHandSince = performance.now();
-const HINT_DELAY = 4000; // ms before hint appears
+const HINT_DELAY = 4500;
 
 function drawHandHint(now) {
   if (!currentTargets.length) return;
   if (Object.keys(cursorState).length > 0) { noHandSince = now; return; }
   const elapsed = now - noHandSince;
   if (elapsed < HINT_DELAY) return;
-  const alpha = Math.min(1, (elapsed - HINT_DELAY) / 800) *
-                (0.55 + 0.25 * Math.sin(now * 0.0025));
-
-  cctx.save();
-  cctx.globalAlpha = alpha;
-  // pulsing ring at bottom-center
-  const hx = CW * 0.5, hy = CH * 0.84;
-  const pulse = 14 + 6 * Math.sin(now * 0.003);
-  cctx.strokeStyle = '#ffd060';
-  cctx.lineWidth   = 1.5;
-  cctx.shadowColor = '#ffd060';
-  cctx.shadowBlur  = 14;
-  cctx.beginPath(); cctx.arc(hx, hy, pulse, 0, Math.PI * 2); cctx.stroke();
-  // text
-  cctx.shadowBlur = 8;
-  cctx.fillStyle  = '#ffd060';
-  cctx.font       = `${Math.round(CW * 0.018)}px Georgia,serif`;
-  cctx.textAlign  = 'center';
-  cctx.textBaseline = 'middle';
-  cctx.fillText('✋ 舉起你的手', hx, hy + pulse + Math.round(CW * 0.022));
+  const alpha = Math.min(1, (elapsed-HINT_DELAY)/900) * (.5 + .28*Math.sin(now*.0024));
+  const hx = CW*.5, hy = CH*.82;
+  const pulse = 16 + 7*Math.sin(now*.003);
+  cctx.save(); cctx.globalAlpha = alpha;
+  cctx.strokeStyle='#ffd060'; cctx.lineWidth=1.5;
+  cctx.shadowColor='#ffd060'; cctx.shadowBlur=16;
+  cctx.beginPath(); cctx.arc(hx, hy, pulse, 0, Math.PI*2); cctx.stroke();
+  cctx.shadowBlur=10; cctx.fillStyle='rgba(255,220,100,.9)';
+  const fs = Math.max(12, Math.round(CW*.016));
+  cctx.font=`300 ${fs}px 'Noto Serif TC',Georgia,serif`;
+  cctx.textAlign='center'; cctx.textBaseline='top';
+  cctx.fillText('請將手移向光圈', hx, hy + pulse + fs*.4);
   cctx.restore();
 }
 
-// ── Cursor WebSocket (cursor_server.py  ws:8769) ──────────
+// ── 爆發效果 ─────────────────────────────────────────────────
+function drawBursts(now) {
+  for (let i = fireBursts.length-1; i >= 0; i--) {
+    const b = fireBursts[i];
+    const age = now - b.t;
+    if (age > 1400) { fireBursts.splice(i, 1); continue; }
+    const p = age/1400, bx = b.x*CW, by = b.y*CH;
+    cctx.save();
+    for (let r=1; r<=3; r++) {
+      cctx.globalAlpha = (1-p)*(1.1-r*.3);
+      cctx.strokeStyle = b.col;
+      cctx.lineWidth = 3-r*.6;
+      cctx.shadowColor = b.col; cctx.shadowBlur = 20;
+      cctx.beginPath(); cctx.arc(bx, by, p*CW*(0.04+r*.024), 0, Math.PI*2); cctx.stroke();
+    }
+    cctx.restore();
+  }
+}
+
+function drawCursors(now) {
+  cctx.clearRect(0, 0, CW, CH);
+  if (!CW) return;
+
+  // 目標圈
+  for (const t of currentTargets) {
+    const tx=t.x*CW, ty=t.y*CH, tr=t.r*CW;
+    const pulse = .62+.38*Math.sin(now*.0026);
+    cctx.save();
+    // inner fill
+    cctx.fillStyle=`rgba(255,200,60,${.08*pulse})`;
+    cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.fill();
+    // main ring
+    cctx.strokeStyle=`rgba(255,210,80,${.58*pulse})`;
+    cctx.lineWidth=1.8;
+    cctx.shadowColor='rgba(255,190,50,.6)'; cctx.shadowBlur=18;
+    cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.stroke();
+    // outer shimmer
+    cctx.strokeStyle=`rgba(255,220,130,${.2*pulse})`;
+    cctx.lineWidth=1; cctx.shadowBlur=6;
+    cctx.beginPath(); cctx.arc(tx,ty,tr*1.16,0,Math.PI*2); cctx.stroke();
+    // label
+    if (t.label) {
+      const fs = Math.max(13, Math.round(tr*.5));
+      cctx.shadowBlur=10; cctx.fillStyle=`rgba(255,225,115,${.85*pulse})`;
+      cctx.font=`300 ${fs}px 'Noto Serif TC',Georgia,serif`;
+      cctx.textAlign='center'; cctx.textBaseline='middle';
+      cctx.fillText(t.label, tx, ty);
+    }
+    cctx.restore();
+  }
+
+  // 游標
+  for (const s of Object.values(cursorState)) {
+    const cx=s.x*CW, cy=s.y*CH;
+    const col=CURSOR_COLOR[s.hand]||'#fff';
+    const elapsed=now-s.stillSince;
+    const progress=Math.min(1, elapsed/DWELL_MS);
+    const onTarget=currentTargets.some(t=>_inTarget(s,t));
+
+    cctx.save();
+    cctx.shadowColor=col; cctx.shadowBlur=22;
+    cctx.fillStyle=col;
+    cctx.beginPath(); cctx.arc(cx,cy,6,0,Math.PI*2); cctx.fill();
+    cctx.strokeStyle=col+'55'; cctx.lineWidth=1.5; cctx.shadowBlur=10;
+    cctx.beginPath(); cctx.arc(cx,cy,20,0,Math.PI*2); cctx.stroke();
+    if (onTarget && progress>.015) {
+      cctx.strokeStyle=col; cctx.lineWidth=3.5; cctx.shadowBlur=20;
+      cctx.beginPath();
+      cctx.arc(cx,cy,20,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);
+      cctx.stroke();
+    }
+    if (onTarget && progress>=1) {
+      cctx.globalAlpha=.6; cctx.strokeStyle=col; cctx.lineWidth=2;
+      cctx.shadowBlur=30;
+      cctx.beginPath(); cctx.arc(cx,cy,28,0,Math.PI*2); cctx.stroke();
+    }
+    cctx.restore();
+  }
+
+  drawBursts(now);
+}
+
+// ── 游標 WebSocket ────────────────────────────────────────────
 let cursorWs = null;
 function connectCursorWs() {
   try {
     cursorWs = new WebSocket(`ws://${location.hostname}:8769`);
-    cursorWs.onmessage = e => {
-      const d = JSON.parse(e.data);
-      if (Array.isArray(d.cursors)) updateCursorData(d.cursors);
-    };
+    cursorWs.onmessage = e => { const d=JSON.parse(e.data); if(Array.isArray(d.cursors))updateCursorData(d.cursors); };
     cursorWs.onclose = () => {
-      // clear stale cursors on disconnect
       for (const k of Object.keys(cursorState)) delete cursorState[k];
       setTimeout(connectCursorWs, 2500);
     };
@@ -469,8 +525,10 @@ function connectCursorWs() {
 }
 connectCursorWs();
 
-// ── Animation Loop ────────────────────────────────────────
-(function loop(){
+// ══════════════════════════════════════════════════════════════
+//  動畫主迴圈
+// ══════════════════════════════════════════════════════════════
+(function loop() {
   const now = performance.now();
   updateParticles();
   drawParticles();
@@ -480,7 +538,9 @@ connectCursorWs();
   requestAnimationFrame(loop);
 })();
 
-// ── Scene Logic ───────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+//  場景邏輯
+// ══════════════════════════════════════════════════════════════
 const bgEl      = document.getElementById('scene-bg');
 const dimEl     = document.getElementById('img-dim');
 const overlayEl = document.getElementById('overlay');
@@ -498,7 +558,7 @@ function applyScene(scene) {
   currentSceneId = scene.id;
   if (first) { _loadScene(scene); return; }
   overlayEl.classList.add('black');
-  setTimeout(() => { _loadScene(scene); setTimeout(()=>overlayEl.classList.remove('black'),80); }, 1300);
+  setTimeout(() => { _loadScene(scene); setTimeout(() => overlayEl.classList.remove('black'), 100); }, 1400);
 }
 
 function _loadScene(scene) {
@@ -506,62 +566,129 @@ function _loadScene(scene) {
   if (scene.bg_image) {
     bgEl.style.backgroundImage = `url('${scene.bg_image}')`;
     dimEl.classList.add('on');
-    canvas.style.opacity = '0.45';
+    canvas.style.opacity = '.42';
   } else {
     bgEl.style.backgroundImage = 'none';
     dimEl.classList.remove('on');
     canvas.style.opacity = '1';
   }
+
   initEffect(scene.effect || '');
+  Ambient.play(scene.effect || '');
 
-  // reset cursor dwell states for new scene
+  // 重置游標停留
   currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
-  for (const s of Object.values(cursorState)) {
-    s.fired = false;
-    s.stillSince = performance.now();
-  }
+  for (const s of Object.values(cursorState)) { s.fired=false; s.stillSince=performance.now(); }
+  noHandSince = performance.now();
 
+  // 章節標題
   chapterEl.classList.remove('show');
   setTimeout(() => {
     chapterEl.textContent = scene.chapter || '';
     if (scene.chapter) chapterEl.classList.add('show');
-  }, 350);
-  if(narTimer) clearTimeout(narTimer);
-  lineEl.classList.remove('show');
+  }, 400);
+
+  // 旁白
+  if (narTimer) clearTimeout(narTimer);
+  lineEl.innerHTML = '';
   narLines = [...(scene.lines || [])];
   narIdx   = 0;
-  narTimer = setTimeout(showNextLine, 1500);
+  narTimer = setTimeout(showNextLine, 1600);
 }
 
+// 逐字顯示
 function showNextLine() {
-  if(narIdx >= narLines.length) return;
+  if (narIdx >= narLines.length) return;
   const line = narLines[narIdx++];
-  lineEl.classList.remove('show');
+
+  // 淡出目前文字
+  lineEl.querySelectorAll('.ch').forEach(s => { s.style.opacity='0'; s.style.transform='translateY(-8px)'; });
+
   setTimeout(() => {
-    lineEl.textContent = line || '';
-    if(line) lineEl.classList.add('show');
-    if(narIdx < narLines.length)
-      narTimer = setTimeout(showNextLine, line ? 3900 : 600);
-  }, 750);
+    lineEl.innerHTML = '';
+    if (!line) {
+      if (narIdx < narLines.length) narTimer = setTimeout(showNextLine, 500);
+      return;
+    }
+    // 建立逐字 span
+    [...line].forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch';
+      s.textContent = ch === ' ' ? ' ' : ch;
+      s.style.transitionDelay = (i * 58) + 'ms';
+      lineEl.appendChild(s);
+    });
+    // 強制 reflow 後觸發動畫
+    lineEl.offsetHeight;
+    lineEl.querySelectorAll('.ch').forEach(s => s.classList.add('in'));
+
+    const revealMs = line.length * 58 + 380;
+    const holdMs   = Math.max(4800, revealMs + 2200);
+    if (narIdx < narLines.length) narTimer = setTimeout(showNextLine, holdMs);
+  }, 520);
 }
 
 function updatePeople(n) {
   peopleEl.innerHTML = '';
-  const count = Math.min(n, 28);
-  for(let i=0;i<count;i++){
+  const count = Math.min(n, 30);
+  for (let i=0; i<count; i++) {
     const d = document.createElement('div');
-    d.className='pdot';
-    d.style.animationDelay=(i*.11)+'s';
+    d.className = 'pdot';
+    d.style.animationDelay = (i*.1) + 's';
     peopleEl.appendChild(d);
   }
 }
 
 ws.onmessage = e => {
   const d = JSON.parse(e.data);
-  if(d.scene) applyScene(d.scene);
+  if (d.scene) applyScene(d.scene);
   updatePeople(d.total || 0);
   numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
 };
+
+// ══════════════════════════════════════════════════════════════
+//  工具列（音效、全螢幕）
+// ══════════════════════════════════════════════════════════════
+const audioBtn = document.getElementById('audio-btn');
+const fsBtn    = document.getElementById('fs-btn');
+const uiBar    = document.getElementById('ui-bar');
+
+let _hideTimer = null;
+function showBar() {
+  uiBar.classList.remove('hidden');
+  clearTimeout(_hideTimer);
+  _hideTimer = setTimeout(() => uiBar.classList.add('hidden'), 4000);
+}
+window.addEventListener('mousemove', showBar);
+showBar();
+
+audioBtn.onclick = () => {
+  Ambient.init();
+  const muted = !Ambient.muted;
+  Ambient.setMute(muted);
+  audioBtn.textContent = muted ? '🔇' : '🔊';
+  if (!muted && currentSceneId) {
+    // 重播當前場景音效
+    const eff = document.getElementById('scene-bg').dataset.effect || '';
+    Ambient.play(eff);
+  }
+};
+
+fsBtn.onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+    fsBtn.textContent = '⊠';
+  } else {
+    document.exitFullscreen?.();
+    fsBtn.textContent = '⛶';
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  fsBtn.textContent = document.fullscreenElement ? '⊠' : '⛶';
+});
+
+// 在 _loadScene 時記錄當前 effect 供音效恢復使用
+const _origLoadScene = _loadScene;
 </script>
 </body>
 </html>
