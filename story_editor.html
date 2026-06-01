@@ -127,6 +127,35 @@ select.field-input option{background:#1e1e1e;color:#eee}
 
 /* lines section */
 .lines-group{display:flex;flex-direction:column;gap:8px}
+
+/* target rows */
+.target-row{
+  background:#161616;border:1px solid #2a2a2a;border-radius:8px;
+  padding:12px;margin-bottom:10px}
+.target-row-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px}
+.target-row-title{font-size:13px;color:#f0c060}
+.target-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.target-preview-wrap{
+  margin-top:8px;position:relative}
+canvas.target-preview{
+  width:100%;aspect-ratio:16/9;display:block;
+  background:#111;border:1px solid #2a2a2a;border-radius:6px;
+  cursor:crosshair}
+.target-preview-hint{
+  font-size:10px;color:#555;text-align:center;margin-top:3px}
+.add-target-btn{
+  width:100%;padding:9px;border:1px dashed #333;border-radius:8px;
+  background:transparent;color:#888;cursor:pointer;font-size:13px;
+  transition:.15s;margin-top:2px}
+.add-target-btn:hover{border-color:#f0c060;color:#f0c060;background:#1a1200}
+
+input[type=range].slider{
+  width:100%;accent-color:#f0c060;cursor:pointer;
+  height:4px;margin-top:6px}
+.slider-val{font-size:11px;color:#888;margin-left:4px}
 </style>
 </head>
 <body>
@@ -250,6 +279,14 @@ select.field-input option{background:#1e1e1e;color:#eee}
         </div>
       </div>
 
+      <!-- 游標目標 -->
+      <div class="section-title">
+        手部游標目標
+        <span style="font-size:11px;color:#666;font-weight:400">（可選）點擊畫面設定位置，手停留 2 秒觸發</span>
+      </div>
+      <div id="targets-wrap"></div>
+      <button class="add-target-btn" onclick="addTarget()">＋ 新增游標目標</button>
+
     </div><!-- #editor-form -->
   </div><!-- #editor -->
 </div><!-- #main -->
@@ -359,6 +396,8 @@ function fillForm(sc) {
   document.getElementById('f-trigger-zones').value   = t.zones   || '';
   document.getElementById('f-trigger-seconds').value = t.seconds || '';
   showTriggerExtras(t.kind || 'none');
+
+  renderTargets();
 }
 
 // ── 表單同步 ─────────────────────────────────────────────────
@@ -450,7 +489,8 @@ function addScene() {
     bg:       '#0d0d2b',
     bg_image: '',
     effect:   'stars',
-    trigger:  {kind: 'auto', seconds: 10}
+    trigger:  {kind: 'auto', seconds: 10},
+    targets:  []
   };
   scenes.push(sc);
   markDirty();
@@ -538,6 +578,175 @@ function saveToServer() {
   });
   ws.send(JSON.stringify({cmd: 'set_story', scenes: payload}));
   clearDirty();
+}
+
+// ── 游標目標 ─────────────────────────────────────────────────
+function renderTargets() {
+  const sc = scenes[activeIdx];
+  const targets = (sc && Array.isArray(sc.targets)) ? sc.targets : [];
+  const wrap = document.getElementById('targets-wrap');
+  wrap.innerHTML = '';
+
+  targets.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'target-row';
+    div.id = 'tr-' + i;
+    div.innerHTML = `
+      <div class="target-row-header">
+        <span class="target-row-title">目標 ${i+1}</span>
+        <button class="si-btn del" onclick="removeTarget(${i})">✕ 刪除</button>
+      </div>
+      <canvas class="target-preview" id="tpv-${i}"></canvas>
+      <div class="target-preview-hint">↑ 點擊設定位置</div>
+      <div class="target-grid">
+        <div>
+          <div class="field-label">X 位置</div>
+          <input class="slider" type="range" id="tsl-x-${i}" min="0" max="100"
+            value="${Math.round((t.x??0.75)*100)}"
+            oninput="onTargetSlider(${i},'x',this.value)">
+          <span class="slider-val" id="tsv-x-${i}">${Math.round((t.x??0.75)*100)}%</span>
+        </div>
+        <div>
+          <div class="field-label">Y 位置</div>
+          <input class="slider" type="range" id="tsl-y-${i}" min="0" max="100"
+            value="${Math.round((t.y??0.5)*100)}"
+            oninput="onTargetSlider(${i},'y',this.value)">
+          <span class="slider-val" id="tsv-y-${i}">${Math.round((t.y??0.5)*100)}%</span>
+        </div>
+        <div>
+          <div class="field-label">半徑</div>
+          <input class="slider" type="range" id="tsl-r-${i}" min="2" max="22"
+            value="${Math.round((t.r??0.08)*100)}"
+            oninput="onTargetSlider(${i},'r',this.value)">
+          <span class="slider-val" id="tsv-r-${i}">${Math.round((t.r??0.08)*100)}%</span>
+        </div>
+        <div>
+          <div class="field-label">標籤</div>
+          <input class="field-input" type="text" id="tsl-lb-${i}"
+            value="${escHtml(t.label||'')}" placeholder="繼續、→ …"
+            oninput="onTargetLabel(${i},this.value)">
+        </div>
+        <div style="grid-column:1/-1">
+          <div class="field-label">動作</div>
+          <select class="field-input" onchange="onTargetAction(${i},this.value)">
+            <option value="next" ${(t.action||'next')==='next'?'selected':''}>next — 下一幕</option>
+            <option value="prev" ${t.action==='prev'?'selected':''}>prev — 上一幕</option>
+          </select>
+        </div>
+      </div>`;
+    wrap.appendChild(div);
+    // draw preview + attach click handler after element is in DOM
+    requestAnimationFrame(() => {
+      drawTargetPreview(i);
+      const cvs = document.getElementById('tpv-' + i);
+      if (cvs) cvs.addEventListener('click', e => onTargetCanvasClick(i, e));
+    });
+  });
+}
+
+function drawTargetPreview(tIdx) {
+  const sc = scenes[activeIdx];
+  if (!sc || !Array.isArray(sc.targets) || !sc.targets[tIdx]) return;
+  const t   = sc.targets[tIdx];
+  const cvs = document.getElementById('tpv-' + tIdx);
+  if (!cvs) return;
+
+  const rect = cvs.getBoundingClientRect();
+  const dpr  = window.devicePixelRatio || 1;
+  const W    = Math.round(rect.width  * dpr) || 320;
+  const H    = Math.round(rect.height * dpr) || 180;
+  cvs.width  = W; cvs.height = H;
+
+  const ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  // background
+  ctx.fillStyle = sc.bg || '#0d0d2b';
+  ctx.fillRect(0, 0, W, H);
+
+  // grid
+  ctx.strokeStyle = 'rgba(255,255,255,.07)';
+  ctx.lineWidth = 0.5;
+  for (let f = 0.25; f < 1; f += 0.25) {
+    ctx.beginPath(); ctx.moveTo(f*W,0);   ctx.lineTo(f*W,H);   ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,f*H);   ctx.lineTo(W,f*H);   ctx.stroke();
+  }
+
+  // target circle
+  const tx = (t.x ?? 0.75) * W;
+  const ty = (t.y ?? 0.5)  * H;
+  const tr = (t.r ?? 0.08) * W;
+  ctx.fillStyle   = 'rgba(255,200,60,.2)';
+  ctx.strokeStyle = 'rgba(255,210,80,.8)';
+  ctx.lineWidth   = 1.5;
+  ctx.shadowColor = 'rgba(255,190,50,.6)';
+  ctx.shadowBlur  = 8;
+  ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI*2);
+  ctx.fill(); ctx.stroke();
+
+  if (t.label) {
+    ctx.shadowBlur = 4;
+    ctx.fillStyle  = 'rgba(255,220,100,.9)';
+    ctx.font       = `${Math.max(9, Math.round(tr * 0.55))}px Georgia,serif`;
+    ctx.textAlign  = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.label, tx, ty);
+  }
+}
+
+function onTargetCanvasClick(tIdx, evt) {
+  const cvs  = document.getElementById('tpv-' + tIdx);
+  if (!cvs) return;
+  const rect = cvs.getBoundingClientRect();
+  const nx   = (evt.clientX - rect.left)  / rect.width;
+  const ny   = (evt.clientY - rect.top)   / rect.height;
+  _setTargetVal(tIdx, 'x', nx);
+  _setTargetVal(tIdx, 'y', ny);
+  const xs = document.getElementById('tsl-x-' + tIdx);
+  const ys = document.getElementById('tsl-y-' + tIdx);
+  if (xs) xs.value = Math.round(nx * 100);
+  if (ys) ys.value = Math.round(ny * 100);
+  document.getElementById('tsv-x-' + tIdx).textContent = Math.round(nx*100) + '%';
+  document.getElementById('tsv-y-' + tIdx).textContent = Math.round(ny*100) + '%';
+  markDirty(); drawTargetPreview(tIdx);
+}
+
+function onTargetSlider(tIdx, key, pct) {
+  _setTargetVal(tIdx, key, pct / 100);
+  document.getElementById('tsv-' + key + '-' + tIdx).textContent = pct + '%';
+  drawTargetPreview(tIdx);
+  markDirty();
+}
+function onTargetLabel(tIdx, val) {
+  _setTargetVal(tIdx, 'label', val);
+  drawTargetPreview(tIdx);
+  markDirty();
+}
+function onTargetAction(tIdx, val) {
+  _setTargetVal(tIdx, 'action', val);
+  markDirty();
+}
+
+function _setTargetVal(tIdx, key, val) {
+  if (activeIdx < 0) return;
+  if (!Array.isArray(scenes[activeIdx].targets)) scenes[activeIdx].targets = [];
+  if (!scenes[activeIdx].targets[tIdx]) return;
+  scenes[activeIdx].targets[tIdx][key] = val;
+}
+
+function addTarget() {
+  if (activeIdx < 0) return;
+  if (!Array.isArray(scenes[activeIdx].targets)) scenes[activeIdx].targets = [];
+  scenes[activeIdx].targets.push({x:0.75, y:0.5, r:0.08, label:'繼續', action:'next'});
+  markDirty();
+  renderTargets();
+}
+
+function removeTarget(i) {
+  if (activeIdx < 0) return;
+  scenes[activeIdx].targets.splice(i, 1);
+  markDirty();
+  renderTargets();
 }
 
 // ── 工具函式 ─────────────────────────────────────────────────

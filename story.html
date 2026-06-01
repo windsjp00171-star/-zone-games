@@ -35,6 +35,11 @@ canvas#fx{
   pointer-events:none;z-index:20}
 #overlay.black{background:rgba(0,0,0,1)}
 
+/* 游標畫布 — 永遠在最上層 */
+canvas#cursor-canvas{
+  position:fixed;inset:0;
+  pointer-events:none;z-index:30}
+
 #chapter-title{
   position:fixed;top:7vh;left:50%;transform:translateX(-50%);
   font-size:clamp(12px,1.7vw,20px);
@@ -80,16 +85,17 @@ canvas#fx{
 <div id="img-dim"></div>
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
+<canvas id="cursor-canvas"></canvas>
 <div id="chapter-title"></div>
 <div id="narration-wrap"><div id="narration-line"></div></div>
 <div id="people-row"></div>
 <div id="scene-num"></div>
 
 <script>
-// ── WebSocket ──────────────────────────────────────────────
+// ── Story WebSocket ────────────────────────────────────────
 const ws = new WebSocket(`ws://${location.hostname}:8767`);
 
-// ── Canvas ────────────────────────────────────────────────
+// ── Particle Canvas ───────────────────────────────────────
 const canvas = document.getElementById('fx');
 const ctx    = canvas.getContext('2d');
 let W = 0, H = 0;
@@ -98,7 +104,7 @@ function resize(){
   H = canvas.height = window.innerHeight;
 }
 resize();
-window.addEventListener('resize', () => { resize(); initEffect(activeEffect); });
+window.addEventListener('resize', () => { resize(); resizeCursorCanvas(); initEffect(activeEffect); });
 
 // ── Particle Engine ───────────────────────────────────────
 let particles   = [];
@@ -247,7 +253,198 @@ function drawParticles() {
   }
 }
 
-(function loop(){ updateParticles(); drawParticles(); requestAnimationFrame(loop); })();
+// ── Cursor Canvas ─────────────────────────────────────────
+const cc  = document.getElementById('cursor-canvas');
+const cctx = cc.getContext('2d');
+let CW = 0, CH = 0;
+
+function resizeCursorCanvas() {
+  CW = cc.width  = window.innerWidth;
+  CH = cc.height = window.innerHeight;
+}
+resizeCursorCanvas();
+
+// Right=gold  Left=ice-blue
+const CURSOR_COLOR = { Right: '#ffd060', Left: '#80e8ff' };
+const DWELL_MS     = 2000;    // ms to dwell before trigger
+const STILL_NORM   = 0.038;   // stillness radius in normalised coords
+
+const cursorState = {};       // id → {x,y,hand, stableX,stableY,stillSince,fired}
+let currentTargets = [];      // from scene.targets
+
+function _cursorMoved(s, nx, ny) {
+  const dx = nx - s.stableX;
+  const dy = (ny - s.stableY) * (CH / CW);
+  return Math.sqrt(dx*dx + dy*dy) > STILL_NORM;
+}
+
+function updateCursorData(arr) {
+  const now = performance.now();
+  const seen = new Set();
+  for (const c of arr) {
+    const id = c.id;
+    seen.add(id);
+    if (!cursorState[id]) {
+      cursorState[id] = {
+        x: c.x, y: c.y, hand: c.hand,
+        stableX: c.x, stableY: c.y,
+        stillSince: now, fired: false
+      };
+    } else {
+      const s = cursorState[id];
+      if (_cursorMoved(s, c.x, c.y)) {
+        s.stableX = c.x; s.stableY = c.y;
+        s.stillSince = now;
+        s.fired = false;
+      }
+      s.x = c.x; s.y = c.y; s.hand = c.hand;
+    }
+  }
+  for (const k of Object.keys(cursorState)) {
+    if (!seen.has(+k)) delete cursorState[k];
+  }
+}
+
+function _inTarget(s, t) {
+  const dx = s.x - t.x;
+  const dy = (s.y - t.y) * (CH / CW);
+  return Math.sqrt(dx*dx + dy*dy) <= t.r;
+}
+
+function checkDwellTriggers(now) {
+  if (!currentTargets.length) return;
+  for (const s of Object.values(cursorState)) {
+    if (s.fired) continue;
+    const elapsed = now - s.stillSince;
+    if (elapsed < DWELL_MS) continue;
+    for (const t of currentTargets) {
+      if (_inTarget(s, t)) {
+        s.fired = true;
+        _fireCursorAction(t);
+        break;
+      }
+    }
+  }
+}
+
+function _fireCursorAction(t) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if      (t.action === 'next') ws.send(JSON.stringify({cmd:'next'}));
+  else if (t.action === 'prev') ws.send(JSON.stringify({cmd:'prev'}));
+  else if (t.action === 'goto') ws.send(JSON.stringify({cmd:'goto', idx: t.idx||0}));
+}
+
+function drawCursors(now) {
+  cctx.clearRect(0, 0, CW, CH);
+  if (!CW) return;
+
+  // ── targets ──
+  for (const t of currentTargets) {
+    const tx = t.x * CW, ty = t.y * CH;
+    const tr = t.r * CW;
+    const pulse = 0.65 + 0.35 * Math.sin(now * 0.0028);
+
+    cctx.save();
+    // fill
+    cctx.fillStyle = `rgba(255,200,60,${0.07 * pulse})`;
+    cctx.beginPath(); cctx.arc(tx, ty, tr, 0, Math.PI*2); cctx.fill();
+    // ring
+    cctx.strokeStyle = `rgba(255,210,80,${0.55 * pulse})`;
+    cctx.lineWidth = 2;
+    cctx.shadowColor = 'rgba(255,190,50,.65)';
+    cctx.shadowBlur = 16;
+    cctx.beginPath(); cctx.arc(tx, ty, tr, 0, Math.PI*2); cctx.stroke();
+    // outer shimmer ring
+    cctx.strokeStyle = `rgba(255,220,120,${0.22 * pulse})`;
+    cctx.lineWidth = 1;
+    cctx.shadowBlur = 6;
+    cctx.beginPath(); cctx.arc(tx, ty, tr * 1.18, 0, Math.PI*2); cctx.stroke();
+    // label
+    if (t.label) {
+      const fs = Math.max(14, Math.round(tr * 0.52));
+      cctx.shadowBlur = 10;
+      cctx.fillStyle = `rgba(255,225,120,${0.82 * pulse})`;
+      cctx.font = `${fs}px Georgia,serif`;
+      cctx.textAlign = 'center';
+      cctx.textBaseline = 'middle';
+      cctx.fillText(t.label, tx, ty);
+    }
+    cctx.restore();
+  }
+
+  // ── cursors ──
+  for (const s of Object.values(cursorState)) {
+    const cx = s.x * CW, cy = s.y * CH;
+    const col = CURSOR_COLOR[s.hand] || '#fff';
+    const elapsed = now - s.stillSince;
+    const progress = Math.min(1, elapsed / DWELL_MS);
+
+    // is cursor inside any target?
+    const onTarget = currentTargets.some(t => _inTarget(s, t));
+
+    cctx.save();
+
+    // glow dot
+    cctx.shadowColor = col; cctx.shadowBlur = 20;
+    cctx.fillStyle = col;
+    cctx.beginPath(); cctx.arc(cx, cy, 7, 0, Math.PI*2); cctx.fill();
+
+    // idle outer ring
+    cctx.strokeStyle = col + '66';
+    cctx.lineWidth = 1.5;
+    cctx.shadowBlur = 10;
+    cctx.beginPath(); cctx.arc(cx, cy, 22, 0, Math.PI*2); cctx.stroke();
+
+    // dwell progress arc (only when on a target)
+    if (onTarget && progress > 0.015) {
+      cctx.strokeStyle = col;
+      cctx.lineWidth = 3.5;
+      cctx.shadowColor = col; cctx.shadowBlur = 18;
+      cctx.beginPath();
+      cctx.arc(cx, cy, 22, -Math.PI/2, -Math.PI/2 + progress * Math.PI*2);
+      cctx.stroke();
+    }
+
+    // completion flash
+    if (onTarget && progress >= 1) {
+      cctx.strokeStyle = col + 'cc';
+      cctx.lineWidth = 2;
+      cctx.shadowBlur = 28;
+      cctx.beginPath(); cctx.arc(cx, cy, 30, 0, Math.PI*2); cctx.stroke();
+    }
+
+    cctx.restore();
+  }
+}
+
+// ── Cursor WebSocket (cursor_server.py  ws:8769) ──────────
+let cursorWs = null;
+function connectCursorWs() {
+  try {
+    cursorWs = new WebSocket(`ws://${location.hostname}:8769`);
+    cursorWs.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (Array.isArray(d.cursors)) updateCursorData(d.cursors);
+    };
+    cursorWs.onclose = () => {
+      // clear stale cursors on disconnect
+      for (const k of Object.keys(cursorState)) delete cursorState[k];
+      setTimeout(connectCursorWs, 2500);
+    };
+    cursorWs.onerror = () => cursorWs.close();
+  } catch(_) {}
+}
+connectCursorWs();
+
+// ── Animation Loop ────────────────────────────────────────
+(function loop(){
+  const now = performance.now();
+  updateParticles();
+  drawParticles();
+  checkDwellTriggers(now);
+  drawCursors(now);
+  requestAnimationFrame(loop);
+})();
 
 // ── Scene Logic ───────────────────────────────────────────
 const bgEl      = document.getElementById('scene-bg');
@@ -282,6 +479,14 @@ function _loadScene(scene) {
     canvas.style.opacity = '1';
   }
   initEffect(scene.effect || '');
+
+  // reset cursor dwell states for new scene
+  currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
+  for (const s of Object.values(cursorState)) {
+    s.fired = false;
+    s.stillSince = performance.now();
+  }
+
   chapterEl.classList.remove('show');
   setTimeout(() => {
     chapterEl.textContent = scene.chapter || '';
