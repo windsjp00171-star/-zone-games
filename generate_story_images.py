@@ -18,8 +18,21 @@ generate_story_images.py — 為故事場景批次生成背景圖
 import ast, re, os, sys, time, base64, pathlib, urllib.request
 
 BASE_DIR = pathlib.Path(__file__).parent
-IMG_DIR  = BASE_DIR / 'story_images'
-IMG_DIR.mkdir(exist_ok=True)
+
+def _current_branch() -> str:
+    try:
+        import subprocess
+        r = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
+                          capture_output=True, text=True, cwd=BASE_DIR)
+        name = r.stdout.strip() or 'default'
+        # 把 story/ 前綴去掉讓資料夾名稱短一點
+        return name.replace('story/', '').replace('claude/', '')
+    except Exception:
+        return 'default'
+
+BRANCH   = _current_branch()
+IMG_DIR  = BASE_DIR / 'story_images' / BRANCH
+IMG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── 從 story_server.py 讀取 STORY 資料（不執行整個模組）────────
 def load_story() -> list:
@@ -39,7 +52,7 @@ EFFECT_STYLE = {
 }
 
 def build_prompt(scene: dict) -> str:
-    chapter = scene.get('chapter', '').replace('·', '').strip()
+    chapter = scene.get('chapter', '').replace('·', '').strip() or '結語'
     lines   = [l for l in scene.get('lines', []) if l]
     effect  = scene.get('effect', '')
     style   = EFFECT_STYLE.get(effect, 'cinematic atmospheric lighting')
@@ -66,7 +79,7 @@ def generate_gemini(scene: dict, api_key: str, dry_run: bool) -> str:
     outfile = IMG_DIR / f"{sid}.png"
     if outfile.exists():
         print(f"  [{sid}] 圖片已存在，略過")
-        return f"story_images/{sid}.png"
+        return f"story_images/{BRANCH}/{sid}.png"
 
     prompt = build_prompt(scene)
     print(f"\n▶ [{sid}]  {scene.get('chapter', '')}")
@@ -84,7 +97,6 @@ def generate_gemini(scene: dict, api_key: str, dry_run: bool) -> str:
                 response_modalities = ['IMAGE', 'TEXT'],
             ),
         )
-        # 找到圖片 part
         img_bytes = None
         for part in response.candidates[0].content.parts:
             if hasattr(part, 'inline_data') and part.inline_data:
@@ -96,8 +108,8 @@ def generate_gemini(scene: dict, api_key: str, dry_run: bool) -> str:
             return ''
 
         outfile.write_bytes(img_bytes)
-        print(f"  ✓ 已儲存 → story_images/{sid}.png")
-        return f"story_images/{sid}.png"
+        print(f"  ✓ 已儲存 → story_images/{BRANCH}/{sid}.png")
+        return f"story_images/{BRANCH}/{sid}.png"
     except Exception as e:
         print(f"  ✗ 生成失敗：{e}")
         return ''
@@ -134,8 +146,8 @@ def generate_openai(scene: dict, api_key: str, dry_run: bool) -> str:
         )
         url = resp.data[0].url
         urllib.request.urlretrieve(url, outfile)
-        print(f"  ✓ 已儲存 → story_images/{sid}.png")
-        return f"story_images/{sid}.png"
+        print(f"  ✓ 已儲存 → story_images/{BRANCH}/{sid}.png")
+        return f"story_images/{BRANCH}/{sid}.png"
     except Exception as e:
         print(f"  ✗ 生成失敗：{e}")
         return ''
