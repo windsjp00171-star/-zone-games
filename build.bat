@@ -31,8 +31,7 @@ pyinstaller ^
   --hidden-import websockets.legacy ^
   --hidden-import websockets.legacy.server ^
   --add-data "*.html;." ^
-  --add-data "story.json;." ^
-  --add-data "*_story.json;." ^
+  --add-data "*story*.json;." ^
   --add-data "pose_landmarker.task;." ^
   --add-data "hand_landmarker.task;." ^
   app_main.py
