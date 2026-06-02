@@ -273,6 +273,20 @@ input[type=range].slider{
         </select>
       </div>
 
+      <!-- BGM -->
+      <div class="field-group">
+        <div class="field-label">背景音樂 URL（留空表示無）</div>
+        <input class="field-input" id="f-bgm" type="text"
+          placeholder="https://... 或 music.mp3"
+          oninput="syncField('bgm', this.value)">
+      </div>
+      <div class="field-group">
+        <div class="field-label">音量 <span class="slider-val" id="bgm-vol-val">65%</span></div>
+        <input type="range" class="slider" id="f-bgm-vol"
+          min="0" max="100" value="65"
+          oninput="onBgmVolSlider(this.value)">
+      </div>
+
       <!-- 推進條件 -->
       <div class="section-title">推進條件</div>
 
@@ -419,6 +433,11 @@ function fillForm(sc) {
 
   document.getElementById('f-effect').value = sc.effect || 'stars';
 
+  document.getElementById('f-bgm').value     = sc.bgm     || '';
+  const bgmVol = Math.round((sc.bgm_vol ?? 0.65) * 100);
+  document.getElementById('f-bgm-vol').value = bgmVol;
+  document.getElementById('bgm-vol-val').textContent = bgmVol + '%';
+
   const t = sc.trigger || {kind: 'none'};
   document.getElementById('f-trigger-kind').value = t.kind || 'none';
   document.getElementById('f-trigger-value').value   = t.value   || '';
@@ -474,6 +493,11 @@ function onBgHexInput(val) {
   }
 }
 
+function onBgmVolSlider(v) {
+  document.getElementById('bgm-vol-val').textContent = v + '%';
+  syncField('bgm_vol', +v / 100);
+}
+
 function updateBgImgPreview(src) {
   const img = document.getElementById('bg-img-preview');
   img.src = src || '';
@@ -518,6 +542,8 @@ function addScene() {
     bg:       '#0d0d2b',
     bg_image: '',
     effect:   'stars',
+    bgm:      '',
+    bgm_vol:  0.65,
     trigger:  {kind: 'auto', seconds: 10},
     targets:  []
   };

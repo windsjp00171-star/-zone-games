@@ -313,6 +313,31 @@ def open_camera():
 _last_trigger_t  = 0.0
 _last_broadcast_t = 0.0
 
+# ── Demo 模式：模擬真實觀眾行為 ───────────────────────────────
+# 場景：一群人陸續入場 → 分散各區 → 聚集 → 有人舉手
+_DEMO_ANCHORS = [
+    (0.20, 0.35), (0.40, 0.28), (0.30, 0.60), (0.15, 0.55),
+    (0.72, 0.32), (0.85, 0.25), (0.78, 0.62), (0.90, 0.58),
+    (0.50, 0.42), (0.50, 0.72), (0.62, 0.50), (0.38, 0.50),
+]
+_DEMO_WANDER = [
+    (0.06*math.sin(i*1.7+j), 0.05*math.cos(i*2.3+j))
+    for i, (ax, ay) in enumerate(_DEMO_ANCHORS)
+    for j in (i,)
+]
+
+def _demo_people(t: float) -> list[tuple[float,float]]:
+    """隨時間模擬觀眾陸續入場並在各區移動。"""
+    # 前 30 秒人陸續進場（每 3 秒多一個人，最多 12 人）
+    n = min(12, int(t / 3) + 1)
+    people = []
+    for i in range(n):
+        ax, ay = _DEMO_ANCHORS[i]
+        wx = 0.07 * math.sin(t * 0.4 + i * 1.7)
+        wy = 0.05 * math.cos(t * 0.5 + i * 2.3)
+        people.append((ax + wx, ay + wy))
+    return people
+
 def detection_thread(demo: bool):
     global _last_trigger_t, _last_broadcast_t
     vision  = mp_tasks.vision
@@ -339,14 +364,10 @@ def detection_thread(demo: bool):
             counts = {z: 0 for z in ZONES}
 
             if demo:
-                t_demo += 0.04
-                people = [
-                    (0.5 + 0.38*math.sin(t_demo),       0.5 + 0.38*math.cos(t_demo)),
-                    (0.5 + 0.30*math.sin(t_demo*0.7+2), 0.5 + 0.30*math.cos(t_demo*0.7+2)),
-                    (0.5 + 0.28*math.sin(t_demo*0.5+4), 0.5 + 0.28*math.cos(t_demo*0.5+4)),
-                ]
-                for fx, fy in people:
-                    z = get_zone(fx, fy)
+                t_demo += 0.033
+                for fx, fy in _demo_people(t_demo):
+                    z = get_zone(max(0.0, min(0.999, fx)),
+                                 max(0.0, min(0.999, fy)))
                     if z: counts[z] += 1
                 time.sleep(0.033)
             else:

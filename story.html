@@ -98,6 +98,16 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
   position:fixed;bottom:2.8vh;right:2.8vw;
   font-size:10px;color:rgba(255,255,255,.16);
   letter-spacing:.14em;z-index:10;font-weight:300}
+#audio-unlock{
+  position:fixed;inset:0;z-index:200;
+  display:flex;align-items:flex-end;justify-content:center;
+  padding-bottom:9vh;pointer-events:none}
+#audio-unlock span{
+  font-size:clamp(11px,1.3vw,14px);color:rgba(255,255,255,.3);
+  letter-spacing:.18em;font-family:'Noto Serif TC',Georgia,serif;
+  animation:blink 2.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
+#audio-unlock.gone{display:none}
 </style>
 </head>
 <body>
@@ -137,6 +147,7 @@ const Ambient = (() => {
     golden_ray:   { base: 174.6, ratios: [1, 1.25, 1.5, 2, 2.5],    vol: 0.032 },
     bread_rain:   { base: 261.6, ratios: [1, 1.25, 1.498, 2],        vol: 0.026 },
     golden_bloom: { base: 261.6, ratios: [1, 1.25, 1.5, 1.875, 2.5],vol: 0.036 },
+    petal_rain:   { base: 220,   ratios: [1, 1.25, 1.5, 1.875],       vol: 0.024 },
   };
 
   function _init() {
@@ -198,6 +209,52 @@ const Ambient = (() => {
   }
 
   return { play, setMute, get muted() { return _muted; }, init: _init };
+})();
+
+// ══════════════════════════════════════════════════════════════
+//  BGM（背景音樂 — 支援 URL 或本機音訊檔）
+// ══════════════════════════════════════════════════════════════
+const BGM = (() => {
+  let _cur = null;
+  let _muted = false;
+
+  function _fadeVol(audio, target, ms) {
+    const start = audio.volume;
+    const t0 = performance.now();
+    function step(t) {
+      const p = Math.min(1, (t - t0) / ms);
+      audio.volume = start + (target - start) * p;
+      if (p < 1) requestAnimationFrame(step);
+      else if (target === 0) { audio.pause(); audio.src = ''; }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function play(url, vol = 0.65) {
+    if (_muted) vol = 0;
+    if (!url) { stop(); return; }
+    if (_cur && _cur._url === url) return;
+    const prev = _cur;
+    const next = new Audio(url);
+    next.loop = true;
+    next.volume = 0;
+    next._url = url;
+    _cur = next;
+    next.play().catch(() => {});
+    _fadeVol(next, _muted ? 0 : vol, 2200);
+    if (prev) _fadeVol(prev, 0, 1800);
+  }
+
+  function stop() {
+    if (_cur) { _fadeVol(_cur, 0, 1500); _cur = null; }
+  }
+
+  function setMute(m) {
+    _muted = m;
+    if (_cur) _cur.volume = m ? 0 : (_cur._targetVol || 0.65);
+  }
+
+  return { play, stop, setMute };
 })();
 
 // ══════════════════════════════════════════════════════════════
@@ -591,6 +648,7 @@ function _loadScene(scene) {
 
   initEffect(scene.effect || '');
   Ambient.play(scene.effect || '');
+  BGM.play(scene.bgm || '', scene.bgm_vol ?? 0.65);
 
   // 重置游標停留
   currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
@@ -682,6 +740,7 @@ audioBtn.onclick = () => {
   Ambient.init();
   const muted = !Ambient.muted;
   Ambient.setMute(muted);
+  BGM.setMute(muted);
   audioBtn.textContent = muted ? '🔇' : '🔊';
   if (!muted && currentSceneId) {
     // 重播當前場景音效
@@ -705,6 +764,14 @@ document.addEventListener('fullscreenchange', () => {
 
 // 在 _loadScene 時記錄當前 effect 供音效恢復使用
 const _origLoadScene = _loadScene;
+
+const unlockEl = document.getElementById('audio-unlock');
+document.addEventListener('click', function _unlock() {
+  Ambient.init();
+  unlockEl.classList.add('gone');
+  document.removeEventListener('click', _unlock);
+}, { once: true });
 </script>
+<div id="audio-unlock"><span>點擊畫面以開啟音效</span></div>
 </body>
 </html>
