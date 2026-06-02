@@ -42,6 +42,7 @@ echo [4/5] 複製資源檔案到 dist...
 for %%f in (*.html)       do copy /Y "%%f" "dist\StoryEngine\" >nul
 for %%f in (*story*.json) do copy /Y "%%f" "dist\StoryEngine\" >nul
 for %%f in (*.task)       do copy /Y "%%f" "dist\StoryEngine\" >nul 2>&1
+copy /Y story_server.py   "dist\StoryEngine\" >nul
 
 echo.
 echo [5/5] 打包成安裝程式 (Inno Setup)...
@@ -59,6 +60,8 @@ for %%p in (
   "C:\Program Files\Inno Setup 6\ISCC.exe"
   "C:\Program Files (x86)\Inno Setup 5\ISCC.exe"
   "C:\Program Files\Inno Setup 5\ISCC.exe"
+  "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+  "%USERPROFILE%\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
 ) do (
   if exist %%p ( %%p installer.iss & goto :installer_done )
 )
