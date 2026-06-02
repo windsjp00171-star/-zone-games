@@ -47,23 +47,18 @@ copy /Y story_server.py   "dist\StoryEngine\" >nul
 echo.
 echo [5/5] 打包成安裝程式 (Inno Setup)...
 
-rem 先用 where 找 ISCC（已加入 PATH 的安裝方式）
-where ISCC >nul 2>&1
-if not errorlevel 1 (
-  ISCC installer.iss
-  goto :installer_done
-)
+rem 搜尋 Inno Setup（依序嘗試各種安裝位置）
+set ISCC=
+where ISCC >nul 2>&1 && set ISCC=ISCC
+if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
+if not defined ISCC if exist "%APPDATA%\Programs\Inno Setup 6\ISCC.exe"      set ISCC=%APPDATA%\Programs\Inno Setup 6\ISCC.exe
+if not defined ISCC if exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"  set ISCC=C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+if not defined ISCC if exist "C:\Program Files\Inno Setup 6\ISCC.exe"        set ISCC=C:\Program Files\Inno Setup 6\ISCC.exe
+if not defined ISCC if exist "C:\Program Files (x86)\Inno Setup 5\ISCC.exe"  set ISCC=C:\Program Files (x86)\Inno Setup 5\ISCC.exe
 
-rem 手動搜尋常見安裝路徑
-for %%p in (
-  "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-  "C:\Program Files\Inno Setup 6\ISCC.exe"
-  "C:\Program Files (x86)\Inno Setup 5\ISCC.exe"
-  "C:\Program Files\Inno Setup 5\ISCC.exe"
-  "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
-  "%USERPROFILE%\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
-) do (
-  if exist %%p ( %%p installer.iss & goto :installer_done )
+if defined ISCC (
+  "%ISCC%" installer.iss
+  goto :installer_done
 )
 
 echo.
