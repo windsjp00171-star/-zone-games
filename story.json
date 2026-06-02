@@ -1,0 +1,87 @@
+[
+  {
+    "id": "gather",
+    "chapter": "序幕  ·  人群聚集",
+    "lines": [
+      "人們從四面八方趕來——",
+      "為了聽一個人說話。",
+      "今天，你也來了。"
+    ],
+    "bg": "#0a0a14",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "count_gte", "value": 5 }
+  },
+  {
+    "id": "need",
+    "chapter": "第一章  ·  真實的需要",
+    "lines": [
+      "天色漸晚，",
+      "五千人，在曠野，",
+      "沒有食物。"
+    ],
+    "bg": "#0d0c18",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "auto", "seconds": 10 }
+  },
+  {
+    "id": "offer",
+    "chapter": "第二章  ·  小小的給出",
+    "lines": [
+      "一個孩子走上前——",
+      "五個餅，兩條魚。",
+      "「這算什麼？」"
+    ],
+    "bg": "#100e08",
+    "bg_image": "",
+    "effect": "embers",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.5, "y": 0.62, "r": 0.085, "label": "願意給出", "action": "next" }
+    ]
+  },
+  {
+    "id": "blessing",
+    "chapter": "第三章  ·  祂拿起來，祝謝了",
+    "lines": [
+      "祂接過來，",
+      "抬頭望天，",
+      "感謝，然後擘開——"
+    ],
+    "bg": "#120d04",
+    "bg_image": "",
+    "effect": "golden_ray",
+    "trigger": { "kind": "auto", "seconds": 10 }
+  },
+  {
+    "id": "multiply",
+    "chapter": "第四章  ·  夠了，還有餘",
+    "lines": [
+      "人人都吃飽了。",
+      "收起來的碎屑——",
+      "裝滿了十二個籃子。"
+    ],
+    "bg": "#0e1008",
+    "bg_image": "",
+    "effect": "bread_rain",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.28, "y": 0.58, "r": 0.08, "label": "領受", "action": "next" },
+      { "x": 0.72, "y": 0.58, "r": 0.08, "label": "領受", "action": "next" }
+    ]
+  },
+  {
+    "id": "close",
+    "chapter": "尾聲  ·  你手中有什麼",
+    "lines": [
+      "神不需要你有很多——",
+      "祂只需要你願意交出，",
+      "你手中已有的。"
+    ],
+    "bg": "#0a0a14",
+    "bg_image": "",
+    "effect": "golden_bloom",
+    "trigger": { "kind": "auto", "seconds": 15 }
+  }
+]
