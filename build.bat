@@ -24,6 +24,7 @@ pyinstaller ^
   --name StoryEngine ^
   --console ^
   --collect-all mediapipe ^
+  --hidden-import story_server ^
   --hidden-import cv2 ^
   --hidden-import websockets ^
   --hidden-import websockets.server ^
