@@ -56,6 +56,10 @@ canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
   color:#f0c060;border:1px solid rgba(240,192,96,.3);
   border-radius:999px;padding:2px 9px;align-self:flex-start}
 .card.rose .card-tag{color:#f0a0b8;border-color:rgba(240,160,184,.3)}
+.card.teal:hover{
+  border-color:#34d399;background:#0a1210;
+  box-shadow:0 8px 28px rgba(52,211,153,.12)}
+.card.teal .card-tag{color:#34d399;border-color:rgba(52,211,153,.3)}
 
 .divider{
   height:1px;background:#1a1a22;margin:10px 0 30px}
@@ -78,11 +82,23 @@ footer{
   <div class="product-section">
     <div class="product-section-title">沉浸式敘事引擎</div>
     <div class="card-grid">
-      <a class="card" href="story.html">
-        <span class="card-icon">🎬</span>
-        <div class="card-name">故事大螢幕</div>
-        <div class="card-desc">投影在現場的主畫面，顯示場景、旁白、粒子特效</div>
-        <span class="card-tag">story.html</span>
+      <a class="card" href="story.html?theme=church">
+        <span class="card-icon">✝️</span>
+        <div class="card-name">故事大螢幕（教會）</div>
+        <div class="card-desc">金色主題，適合教會主日、查經、特會等活動</div>
+        <span class="card-tag">?theme=church</span>
+      </a>
+      <a class="card rose" href="story.html?theme=wedding">
+        <span class="card-icon">💍</span>
+        <div class="card-name">故事大螢幕（婚禮）</div>
+        <div class="card-desc">玫瑰粉主題，白色轉場，適合婚禮典禮投影</div>
+        <span class="card-tag">?theme=wedding</span>
+      </a>
+      <a class="card teal" href="story.html?theme=camp">
+        <span class="card-icon">⛺</span>
+        <div class="card-name">故事大螢幕（營隊）</div>
+        <div class="card-desc">青綠橙主題，無衫線字體，適合青年營隊、學校活動</div>
+        <span class="card-tag">?theme=camp</span>
       </a>
       <a class="card" href="story_host.html">
         <span class="card-icon">🎛</span>

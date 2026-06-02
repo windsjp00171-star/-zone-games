@@ -94,6 +94,7 @@ def get_zone(x, y):
 PRESET_FILES = {
     'church':   BASE_DIR / 'story.json',
     'wedding':  BASE_DIR / 'wedding_story.json',
+    'camp':     BASE_DIR / 'camp_story.json',
     'abraham':  BASE_DIR / 'abraham_story.json',
     'prodigal': BASE_DIR / 'prodigal_story.json',
     'paul':     BASE_DIR / 'paul_story.json',
@@ -427,7 +428,9 @@ async def main_async(demo: bool):
 
     ip = get_local_ip()
     print("─" * 60)
-    print(f"  故事大螢幕  →  http://{ip}:8768/story.html")
+    print(f"  教會主題    →  http://{ip}:8768/story.html?theme=church")
+    print(f"  婚禮主題    →  http://{ip}:8768/story.html?theme=wedding")
+    print(f"  營隊主題    →  http://{ip}:8768/story.html?theme=camp")
     print(f"  主持人      →  http://{ip}:8768/story_host.html")
     print("  Ctrl+C 停止")
     print("─" * 60)
@@ -448,7 +451,8 @@ def main():
     preset = _get_arg('--preset')
     _resolve_story_file(preset)
     ensure_model()
-    label = f"婚禮模式" if preset == 'wedding' else ("DEMO 模式" if demo else "相機模式")
+    _LABELS = {'wedding':'婚禮模式','camp':'營隊模式','church':'教會模式'}
+    label = _LABELS.get(preset, preset) if preset else ("DEMO 模式" if demo else "相機模式")
     print(f"故事引擎 — {label}" + (f" [{STORY_FILE.name}]" if preset else ""))
     try:
         asyncio.run(main_async(demo))

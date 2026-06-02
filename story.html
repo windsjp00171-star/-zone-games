@@ -31,7 +31,8 @@ canvas#fx{
   position:fixed;inset:0;background:rgba(0,0,0,0);
   transition:background-color 1.4s ease;
   pointer-events:none;z-index:20}
-#overlay.black{background:rgba(0,0,0,1)}
+#overlay.t-dark{background:rgba(0,0,0,1)}
+#overlay.t-light{background:rgba(255,255,255,1)}
 
 canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 
@@ -108,6 +109,18 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
   animation:blink 2.5s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
 #audio-unlock.gone{display:none}
+#trigger-flash{
+  position:fixed;inset:0;z-index:190;
+  pointer-events:none;opacity:0;
+  transition:opacity 0.06s ease-out}
+#trigger-flash.active{
+  opacity:1;
+  transition:opacity 0.06s ease-in;
+  animation:flash-fade 0.7s ease-out forwards}
+@keyframes flash-fade{
+  0%{opacity:1}
+  18%{opacity:.85}
+  100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -116,6 +129,7 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 <div id="img-dim"></div>
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
+<div id="trigger-flash"></div>
 <canvas id="cursor-canvas"></canvas>
 
 <div id="ui-bar">
@@ -129,6 +143,42 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 <div id="scene-num"></div>
 
 <script>
+// ══════════════════════════════════════════════════════════════
+//  主題系統（?theme=church | wedding | camp）
+// ══════════════════════════════════════════════════════════════
+const _THEMES = {
+  church: {
+    accent:     '#f0c060', rgb: '240,192,96',
+    cursor:     { Right:'#ffd060', Left:'#80e8ff' },
+    titleClr:   'rgba(255,210,120,.68)',
+    hintClr:    '#ffd060',  hintRgb: '255,220,100',
+    flashRgb:   '255,220,100',
+    font:       "'Noto Serif TC','Georgia',serif",
+    transLight: false,
+  },
+  wedding: {
+    accent:     '#f0a0b8', rgb: '240,160,184',
+    cursor:     { Right:'#f0a0b8', Left:'#d4a0e8' },
+    titleClr:   'rgba(255,180,200,.70)',
+    hintClr:    '#f0a0b8',  hintRgb: '255,160,200',
+    flashRgb:   '255,160,200',
+    font:       "'Noto Serif TC','Georgia',serif",
+    transLight: true,
+  },
+  camp: {
+    accent:     '#34d399', rgb: '52,211,153',
+    cursor:     { Right:'#34d399', Left:'#fb923c' },
+    titleClr:   'rgba(80,240,190,.72)',
+    hintClr:    '#34d399',  hintRgb: '52,211,153',
+    flashRgb:   '52,211,153',
+    font:       "'Noto Sans TC','PingFang TC','Microsoft YaHei',sans-serif",
+    transLight: false,
+  },
+};
+const THEME_KEY = new URLSearchParams(location.search).get('theme') || 'church';
+const T = _THEMES[THEME_KEY] || _THEMES.church;
+document.body.style.fontFamily = T.font;
+
 // ══════════════════════════════════════════════════════════════
 //  Story WebSocket
 // ══════════════════════════════════════════════════════════════
@@ -419,7 +469,7 @@ function resizeCursorCanvas() {
 }
 resizeCursorCanvas();
 
-const CURSOR_COLOR = { Right:'#ffd060', Left:'#80e8ff' };
+const CURSOR_COLOR = T.cursor;
 const DWELL_MS     = 2000;
 const STILL_NORM   = 0.038;
 
@@ -470,8 +520,17 @@ function checkDwellTriggers(now) {
   }
 }
 
+function _flashTrigger() {
+  const flash = document.getElementById('trigger-flash');
+  if (!flash) return;
+  flash.style.background = `radial-gradient(ellipse at center, rgba(${T.flashRgb},0.92) 0%, rgba(${T.flashRgb},0.55) 40%, transparent 72%)`;
+  flash.classList.add('active');
+  setTimeout(() => flash.classList.remove('active'), 700);
+}
+
 function _fireCursorAction(t) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  _flashTrigger();
   if      (t.action === 'next') ws.send(JSON.stringify({cmd:'next'}));
   else if (t.action === 'prev') ws.send(JSON.stringify({cmd:'prev'}));
   else if (t.action === 'goto') ws.send(JSON.stringify({cmd:'goto', idx: t.idx||0}));
@@ -490,10 +549,10 @@ function drawHandHint(now) {
   const hx = CW*.5, hy = CH*.82;
   const pulse = 16 + 7*Math.sin(now*.003);
   cctx.save(); cctx.globalAlpha = alpha;
-  cctx.strokeStyle='#ffd060'; cctx.lineWidth=1.5;
-  cctx.shadowColor='#ffd060'; cctx.shadowBlur=16;
+  cctx.strokeStyle=T.hintClr; cctx.lineWidth=1.5;
+  cctx.shadowColor=T.hintClr; cctx.shadowBlur=16;
   cctx.beginPath(); cctx.arc(hx, hy, pulse, 0, Math.PI*2); cctx.stroke();
-  cctx.shadowBlur=10; cctx.fillStyle='rgba(255,220,100,.9)';
+  cctx.shadowBlur=10; cctx.fillStyle=`rgba(${T.hintRgb},.9)`;
   const fs = Math.max(12, Math.round(CW*.016));
   cctx.font=`300 ${fs}px 'Noto Serif TC',Georgia,serif`;
   cctx.textAlign='center'; cctx.textBaseline='top';
@@ -529,23 +588,19 @@ function drawCursors(now) {
     const tx=t.x*CW, ty=t.y*CH, tr=t.r*CW;
     const pulse = .62+.38*Math.sin(now*.0026);
     cctx.save();
-    // inner fill
-    cctx.fillStyle=`rgba(255,200,60,${.08*pulse})`;
+    cctx.fillStyle=`rgba(${T.rgb},${.09*pulse})`;
     cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.fill();
-    // main ring
-    cctx.strokeStyle=`rgba(255,210,80,${.58*pulse})`;
+    cctx.strokeStyle=`rgba(${T.rgb},${.62*pulse})`;
     cctx.lineWidth=1.8;
-    cctx.shadowColor='rgba(255,190,50,.6)'; cctx.shadowBlur=18;
+    cctx.shadowColor=T.accent; cctx.shadowBlur=18;
     cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.stroke();
-    // outer shimmer
-    cctx.strokeStyle=`rgba(255,220,130,${.2*pulse})`;
+    cctx.strokeStyle=`rgba(${T.rgb},${.22*pulse})`;
     cctx.lineWidth=1; cctx.shadowBlur=6;
     cctx.beginPath(); cctx.arc(tx,ty,tr*1.16,0,Math.PI*2); cctx.stroke();
-    // label
     if (t.label) {
       const fs = Math.max(13, Math.round(tr*.5));
-      cctx.shadowBlur=10; cctx.fillStyle=`rgba(255,225,115,${.85*pulse})`;
-      cctx.font=`300 ${fs}px 'Noto Serif TC',Georgia,serif`;
+      cctx.shadowBlur=10; cctx.fillStyle=`rgba(${T.rgb},${.9*pulse})`;
+      cctx.font=`300 ${fs}px ${T.font}`;
       cctx.textAlign='center'; cctx.textBaseline='middle';
       cctx.fillText(t.label, tx, ty);
     }
@@ -630,8 +685,9 @@ function applyScene(scene) {
   const first = currentSceneId === null;
   currentSceneId = scene.id;
   if (first) { _loadScene(scene); return; }
-  overlayEl.classList.add('black');
-  setTimeout(() => { _loadScene(scene); setTimeout(() => overlayEl.classList.remove('black'), 100); }, 1400);
+  const transClass = T.transLight ? 't-light' : 't-dark';
+  overlayEl.classList.add(transClass);
+  setTimeout(() => { _loadScene(scene); setTimeout(() => overlayEl.classList.remove(transClass), 100); }, 1400);
 }
 
 function _loadScene(scene) {
@@ -657,6 +713,7 @@ function _loadScene(scene) {
 
   // 章節標題
   chapterEl.classList.remove('show');
+  chapterEl.style.color = T.titleClr;
   setTimeout(() => {
     chapterEl.textContent = scene.chapter || '';
     if (scene.chapter) chapterEl.classList.add('show');

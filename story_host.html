@@ -157,6 +157,11 @@ canvas#cursor-map{
       <span class="pbtn-name">婚禮儀式</span>
       <span class="pbtn-sub">婚禮 · 7 章</span>
     </button>
+    <button class="pbtn" onclick="loadPreset('camp')">
+      <span class="pbtn-icon">⛺</span>
+      <span class="pbtn-name">青年營隊</span>
+      <span class="pbtn-sub">營隊 · 7 章</span>
+    </button>
   </div>
 </div>
 
@@ -200,6 +205,7 @@ const PRESET_MAP = {
   paul:     'paul_story.json',
   walk:     'walk_story.json',
   wedding:  'wedding_story.json',
+  camp:     'camp_story.json',
 };
 
 async function loadPreset(name) {
