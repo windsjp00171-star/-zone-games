@@ -1,0 +1,121 @@
+name: Build & Release
+
+# 觸發條件：推 tag，例如 git tag v1.0 && git push origin v1.0
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write   # 需要建立 Release
+
+jobs:
+
+  # ── Windows：產生 StoryEngine_Setup.exe ─────────────────────
+  build-windows:
+    name: Windows Installer
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Download AI models
+        run: python download_models.py
+
+      - name: Build with PyInstaller
+        run: |
+          pyinstaller `
+            --onedir `
+            --name StoryEngine `
+            --console `
+            --collect-all mediapipe `
+            --hidden-import cv2 `
+            --hidden-import websockets `
+            --hidden-import websockets.server `
+            --hidden-import websockets.legacy `
+            --hidden-import websockets.legacy.server `
+            "--add-data=*.html;." `
+            "--add-data=story.json;." `
+            "--add-data=*_story.json;." `
+            "--add-data=pose_landmarker.task;." `
+            "--add-data=hand_landmarker.task;." `
+            app_main.py
+
+      - name: Copy web assets to dist
+        shell: cmd
+        run: |
+          for %f in (*.html)       do copy /Y "%f" "dist\StoryEngine\" >nul
+          for %f in (*_story.json) do copy /Y "%f" "dist\StoryEngine\" >nul
+          copy /Y story.json      "dist\StoryEngine\" >nul 2>&1
+          for %f in (*.task)      do copy /Y "%f" "dist\StoryEngine\" >nul 2>&1
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup --yes
+
+      - name: Build installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+
+      - name: Upload Setup.exe to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          files: dist/StoryEngine_Setup.exe
+          body: |
+            ## 故事引擎 StoryEngine ${{ github.ref_name }}
+
+            ### 下載說明
+            | 平台 | 檔案 | 說明 |
+            |------|------|------|
+            | Windows | `StoryEngine_Setup.exe` | 雙擊安裝，有安裝精靈 |
+            | macOS   | `StoryEngine.dmg`       | 開啟後拖到 Applications |
+
+            ### 使用方式
+            安裝後雙擊桌面捷徑即可啟動。
+            瀏覽器將在 3 秒後自動開啟操作介面。
+
+            ### 三種主題
+            - **教會** → `story.html?theme=church`（金色）
+            - **婚禮** → `story.html?theme=wedding`（玫瑰粉）
+            - **營隊** → `story.html?theme=camp`（青綠橙）
+
+  # ── macOS：產生 StoryEngine.dmg ─────────────────────────────
+  build-macos:
+    name: macOS DMG
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          pip3 install -r requirements.txt
+          pip3 install pyinstaller
+
+      - name: Download AI models
+        run: python3 download_models.py
+
+      - name: Build app + DMG
+        run: bash build.sh
+
+      - name: Upload DMG to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          files: dist/StoryEngine.dmg
