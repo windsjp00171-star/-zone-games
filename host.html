@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎮 主持人後台</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f172a;--panel:#1e293b;--border:#334155;
+  --accent:#6366f1;--accent2:#4f46e5;
+  --green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--blue:#3b82f6;
+  --text:#f1f5f9;--muted:#94a3b8;
+  --a:#FF6B6B;--b:#51CF66;--c:#339AF0;--d:#FCC419;
+}
+body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;font-weight:700;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── Header ── */
+header{background:var(--panel);border-bottom:2px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:1.3rem;font-weight:900}
+#dot{width:12px;height:12px;border-radius:50%;background:#ef4444;transition:.3s}
+#dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
+#conn{font-size:.85rem;color:var(--muted)}
+
+/* ── 區域人數（header 右邊）── */
+#live-counts{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.lc-grp{display:flex;align-items:center;gap:2px}
+.lc{padding:4px 10px;border-radius:8px;font-size:.9rem;font-weight:900;color:#fff;min-width:52px;text-align:center}
+.lc-A{background:var(--a)}.lc-B{background:var(--b)}.lc-C{background:var(--c)}.lc-D{background:var(--d)}
+.lc-btn{border:none;border-radius:6px;width:22px;height:22px;font-size:1rem;cursor:pointer;
+  background:#334155;color:var(--text);display:flex;align-items:center;justify-content:center;line-height:1;padding:0}
+.lc-btn:hover{background:#475569}
+#manual-badge{font-size:.72rem;color:var(--yellow);padding:2px 8px;border:1px solid var(--yellow);border-radius:999px;display:none}
+#manual-badge.on{display:inline}
+
+/* ── 主體 ── */
+main{display:grid;grid-template-columns:1fr 360px;gap:0;flex:1;overflow:hidden}
+
+/* ── 左：題目管理 ── */
+#q-panel{padding:20px;overflow-y:auto;border-right:2px solid var(--border)}
+#q-panel h2{font-size:1rem;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px}
+
+/* 新增題目表單 */
+#add-form{background:var(--panel);border:2px solid var(--border);border-radius:14px;padding:18px;margin-bottom:20px}
+#add-form h3{font-size:.95rem;margin-bottom:12px;color:var(--accent)}
+label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px;margin-top:10px}
+input,textarea,select{width:100%;background:#0f172a;border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:inherit;font-size:.9rem;font-weight:700;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+.opts-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.opt-row{display:flex;align-items:center;gap:6px}
+.opt-label{font-weight:900;font-size:.9rem;width:20px;text-align:center}
+.opt-label.A{color:var(--a)}.opt-label.B{color:var(--b)}
+.opt-label.C{color:var(--c)}.opt-label.D{color:var(--d)}
+.btn{border:none;border-radius:10px;padding:10px 20px;font-family:inherit;font-weight:900;font-size:.9rem;cursor:pointer;transition:.15s}
+.btn:hover{filter:brightness(1.1)}
+.btn-add{background:var(--accent);color:#fff;width:100%;margin-top:14px}
+.btn-sm{padding:5px 12px;font-size:.8rem;border-radius:7px}
+.btn-del{background:var(--red);color:#fff}
+.btn-edit{background:#334155;color:var(--text)}
+
+/* 題目列表 */
+.q-item{background:var(--panel);border:2px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;position:relative}
+.q-item.current{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.25)}
+.q-num{font-size:.75rem;color:var(--muted);margin-bottom:6px}
+.q-text{font-size:.95rem;margin-bottom:8px}
+.q-options{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:.8rem;color:var(--muted)}
+.q-opt{display:flex;gap:6px;align-items:center}
+.q-opt .lbl{font-weight:900}
+.q-opt.correct .lbl,.q-opt.correct .val{color:var(--green)}
+.q-actions{display:flex;gap:6px;margin-top:10px}
+.q-timer{font-size:.78rem;color:var(--muted);margin-top:4px}
+
+/* ── 右：遊戲控制 ── */
+#ctrl-panel{background:var(--panel);padding:20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+#ctrl-panel h2{font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+
+/* 狀態顯示 */
+#game-status{background:var(--bg);border-radius:12px;padding:14px;text-align:center}
+#status-badge{font-size:1.1rem;font-weight:900}
+#q-progress{font-size:.85rem;color:var(--muted);margin-top:4px}
+#countdown-big{font-size:3.5rem;font-weight:900;color:var(--yellow);line-height:1;margin-top:4px}
+
+/* 控制按鈕 */
+.ctrl-btn{border:none;border-radius:14px;padding:16px;font-family:inherit;font-weight:900;font-size:1rem;cursor:pointer;width:100%;transition:.15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.ctrl-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.ctrl-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn-start  {background:#22c55e;color:#fff}
+.btn-reveal {background:#f59e0b;color:#fff}
+.btn-next   {background:var(--accent);color:#fff}
+.btn-board  {background:#8b5cf6;color:#fff}
+.btn-reset  {background:#334155;color:var(--muted)}
+.btn-lobby  {background:#334155;color:var(--muted)}
+
+/* 本題結果 */
+#round-result{background:var(--bg);border-radius:12px;padding:14px;display:none}
+#round-result h3{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+.result-row{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:4px}
+.result-correct{color:var(--green);font-weight:900}
+.result-wrong{color:var(--red)}
+
+/* 積分 */
+#scores-box{background:var(--bg);border-radius:12px;padding:14px}
+#scores-box h3{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+.score-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.score-bar-wrap{flex:1;margin:0 10px;height:10px;background:#1e293b;border-radius:5px;overflow:hidden}
+.score-bar{height:100%;border-radius:5px;transition:width .4s}
+
+/* 倒數設定 */
+#time-setting{display:flex;align-items:center;gap:8px;font-size:.85rem}
+#time-setting input{width:60px}
+</style>
+</head>
+<body>
+
+<header>
+  <div id="dot"></div>
+  <h1>🎮 主持人後台</h1>
+  <span id="conn">連接中…</span>
+  <div id="live-counts">
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('A',-1)">−</button><div class="lc lc-A" id="lc-A">A 0</div><button class="lc-btn" onclick="adjustCount('A',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('B',-1)">−</button><div class="lc lc-B" id="lc-B">B 0</div><button class="lc-btn" onclick="adjustCount('B',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('C',-1)">−</button><div class="lc lc-C" id="lc-C">C 0</div><button class="lc-btn" onclick="adjustCount('C',1)">+</button></div>
+    <div class="lc-grp"><button class="lc-btn" onclick="adjustCount('D',-1)">−</button><div class="lc lc-D" id="lc-D">D 0</div><button class="lc-btn" onclick="adjustCount('D',1)">+</button></div>
+    <span id="manual-badge" title="點此恢復相機偵測" style="cursor:pointer" onclick="send({cmd:'auto_counts'})">⚠ 手動</span>
+  </div>
+</header>
+
+<main>
+
+<!-- 左：題目管理 -->
+<div id="q-panel">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+    <h2 style="margin:0;font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">📋 題目管理</h2>
+    <button class="btn btn-sm btn-edit" onclick="exportQuestions()" style="margin-left:auto" title="匯出題組為 JSON 檔">💾 匯出</button>
+    <label class="btn btn-sm btn-edit" style="cursor:pointer" title="從 JSON 檔匯入題組">📂 匯入<input type="file" accept=".json" style="display:none" onchange="importQuestions(this)"></label>
+  </div>
+
+  <div style="margin-bottom:12px;display:flex;gap:8px">
+    <button class="btn btn-sm" style="background:#0f172a;border:1.5px solid var(--border);color:var(--muted);flex:1" onclick="loadSampleQuestions()">🎯 載入範例題目</button>
+  </div>
+
+  <div id="add-form">
+    <h3>＋ 新增題目</h3>
+    <label>題目內容</label>
+    <textarea id="f-text" rows="2" placeholder="輸入問題…"></textarea>
+
+    <label>選項</label>
+    <div id="q-opts-4zone" class="opts-grid">
+      <div class="opt-row"><span class="opt-label A">A</span><input id="f-optA" placeholder="選項 A"></div>
+      <div class="opt-row"><span class="opt-label B">B</span><input id="f-optB" placeholder="選項 B"></div>
+      <div class="opt-row"><span class="opt-label C">C</span><input id="f-optC" placeholder="選項 C"></div>
+      <div class="opt-row"><span class="opt-label D">D</span><input id="f-optD" placeholder="選項 D"></div>
+    </div>
+    <div id="q-opts-2zone" style="display:none;margin-top:4px">
+      <div class="opt-row"><span class="opt-label A" style="color:var(--a)">左</span><input id="f-opt2L" placeholder="左側選項（新娘先提求婚…）"></div>
+      <div class="opt-row" style="margin-top:6px"><span class="opt-label B" style="color:var(--b)">右</span><input id="f-opt2R" placeholder="右側選項"></div>
+    </div>
+
+    <label>正確答案</label>
+    <select id="f-ans" id="q-ans-4zone">
+      <option value="A">A（紅區）</option>
+      <option value="B">B（綠區）</option>
+      <option value="C">C（藍區）</option>
+      <option value="D">D（黃區）</option>
+    </select>
+    <select id="q-ans-2zone" style="display:none">
+      <option value="A">左側 — 左側隊伍</option>
+      <option value="B">右側 — 右側隊伍</option>
+    </select>
+
+    <label>作答時間（秒）</label>
+    <input id="f-time" type="number" value="20" min="5" max="120" style="width:100px">
+
+    <label>題目圖片（選填，貼上圖片網址）</label>
+    <input id="f-img" type="url" placeholder="https://…" oninput="previewImg(this.value)">
+    <div id="f-img-preview" style="display:none;margin-top:6px">
+      <img id="f-img-el" style="max-height:120px;width:100%;object-fit:contain;border-radius:8px;background:#0f172a"
+           onerror="document.getElementById('f-img-preview').style.display='none'">
+    </div>
+
+    <button class="btn btn-add" onclick="addQuestion()">新增題目</button>
+  </div>
+
+  <div id="q-list"></div>
+</div>
+
+<!-- 右：遊戲控制 -->
+<div id="ctrl-panel">
+  <h2>🕹️ 遊戲控制</h2>
+
+  <!-- 狀態 -->
+  <div id="game-status">
+    <div id="status-badge">— 大廳 —</div>
+    <div id="q-progress"></div>
+    <div id="countdown-big"></div>
+  </div>
+
+  <!-- 主按鈕 -->
+  <button class="ctrl-btn btn-start"  id="btn-start"  onclick="send({cmd:'start'})">▶ 開始遊戲</button>
+  <button class="ctrl-btn btn-reveal" id="btn-reveal" onclick="send({cmd:'reveal'})" disabled>⚡ 公布答案</button>
+  <button class="ctrl-btn btn-next"   id="btn-next"   onclick="send({cmd:'next'})"   disabled>→ 下一題</button>
+  <button class="ctrl-btn btn-board"  id="btn-board"  onclick="send({cmd:'board'})"  disabled>🏆 顯示積分榜</button>
+  <button class="ctrl-btn btn-lobby"  onclick="send({cmd:'lobby'})">⬅ 回大廳</button>
+  <button class="ctrl-btn btn-reset"  onclick="confirmReset()">🔄 重置遊戲</button>
+  <button class="ctrl-btn" id="btn-demo" style="background:#7c3aed;color:#fff" onclick="toggleAutoDemo()">🎬 自動示範模式</button>
+
+  <!-- 本題結果 -->
+  <div id="round-result">
+    <h3>本題結果</h3>
+    <div class="result-row">
+      <span>✅ 答對（<span id="r-ans">—</span>區）</span>
+      <span class="result-correct" id="r-correct">—</span>
+    </div>
+    <div class="result-row">
+      <span>❌ 答錯</span>
+      <span class="result-wrong" id="r-wrong">—</span>
+    </div>
+  </div>
+
+  <!-- 積分 -->
+  <div id="scores-box">
+    <h3>📊 累計積分</h3>
+    <div id="score-rows"></div>
+  </div>
+
+  <div id="time-setting">
+    <span>預設秒數：</span>
+    <input type="number" id="def-time" value="20" min="5" max="120"
+           onchange="send({cmd:'set_time',time:+this.value})">
+    <span>秒</span>
+  </div>
+
+  <!-- 活動設定 -->
+  <div style="background:var(--bg);border-radius:12px;padding:14px">
+    <h3 style="font-size:.85rem;color:var(--muted);margin-bottom:10px">⚙️ 活動客製化</h3>
+    <label>活動名稱</label>
+    <input id="cfg-title" placeholder="區域大挑戰">
+
+    <label style="margin-top:10px">遊戲模式</label>
+    <div style="display:flex;gap:16px;margin-top:4px">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:.88rem">
+        <input type="radio" name="cfg-mode" value="4zone" checked onchange="onModeChange('4zone')"> 四區投票
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:.88rem">
+        <input type="radio" name="cfg-mode" value="2zone" onchange="onModeChange('2zone')"> 雙隊對抗
+      </label>
+    </div>
+
+    <div id="cfg-4zone-opts">
+      <div class="opts-grid" style="margin-top:8px">
+        <div class="opt-row"><span class="opt-label A">A</span><input id="cfg-zA" placeholder="紅區"></div>
+        <div class="opt-row"><span class="opt-label B">B</span><input id="cfg-zB" placeholder="綠區"></div>
+        <div class="opt-row"><span class="opt-label C">C</span><input id="cfg-zC" placeholder="藍區"></div>
+        <div class="opt-row"><span class="opt-label D">D</span><input id="cfg-zD" placeholder="黃區"></div>
+      </div>
+    </div>
+    <div id="cfg-2zone-opts" style="display:none;margin-top:8px">
+      <div class="opt-row"><span style="width:28px;font-weight:900;color:var(--a)">左</span><input id="cfg-leftName" placeholder="新娘隊"></div>
+      <div class="opt-row" style="margin-top:6px"><span style="width:28px;font-weight:900;color:var(--b)">右</span><input id="cfg-rightName" placeholder="新郎隊"></div>
+    </div>
+
+    <label style="margin-top:10px">背景圖片（選填，貼上圖片網址）</label>
+    <input id="cfg-bg" type="url" placeholder="https://…">
+
+    <button class="btn btn-add" style="margin-top:12px" onclick="applyConfig()">✅ 套用設定</button>
+  </div>
+</div>
+
+</main>
+
+<script>
+let ws, state = {};
+let ZONE_NAMES = {A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
+const ZONE_COLORS = {A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
+
+function applyConfig(){
+  const mode = document.querySelector('input[name="cfg-mode"]:checked')?.value || '4zone';
+  const cfg  = {
+    event_title: document.getElementById('cfg-title').value.trim() || '區域大挑戰',
+    mode,
+    bg_image: document.getElementById('cfg-bg').value.trim(),
+  };
+  if(mode === '4zone'){
+    cfg.zone_names = {
+      A: document.getElementById('cfg-zA').value.trim() || '紅區',
+      B: document.getElementById('cfg-zB').value.trim() || '綠區',
+      C: document.getElementById('cfg-zC').value.trim() || '藍區',
+      D: document.getElementById('cfg-zD').value.trim() || '黃區',
+    };
+  } else {
+    cfg.left_name  = document.getElementById('cfg-leftName').value.trim()  || '左側隊伍';
+    cfg.right_name = document.getElementById('cfg-rightName').value.trim() || '右側隊伍';
+  }
+  send({cmd:'set_config', config: cfg});
+}
+
+function onModeChange(mode){
+  document.getElementById('cfg-4zone-opts').style.display = mode==='4zone' ? '' : 'none';
+  document.getElementById('cfg-2zone-opts').style.display = mode==='2zone' ? '' : 'none';
+  // 更新題目表單的選項欄位
+  const is2 = mode === '2zone';
+  document.getElementById('q-opts-4zone').style.display = is2 ? 'none' : '';
+  document.getElementById('q-opts-2zone').style.display = is2 ? ''     : 'none';
+  document.getElementById('q-ans-4zone').style.display  = is2 ? 'none' : '';
+  document.getElementById('q-ans-2zone').style.display  = is2 ? ''     : 'none';
+}
+
+function adjustCount(zone, delta){ send({cmd:'adjust_count', zone, delta}); }
+
+function syncConfigInputs(cfg){
+  const et = cfg.event_title || '';
+  const zn = cfg.zone_names  || {};
+  const titleEl = document.getElementById('cfg-title');
+  if(!titleEl.matches(':focus')) titleEl.value = et;
+  for(const z of ['A','B','C','D']){
+    const el = document.getElementById(`cfg-z${z}`);
+    if(el && !el.matches(':focus')) el.value = zn[z] || '';
+  }
+  const lnEl = document.getElementById('cfg-leftName');
+  const rnEl = document.getElementById('cfg-rightName');
+  if(lnEl && !lnEl.matches(':focus')) lnEl.value = cfg.left_name  || '';
+  if(rnEl && !rnEl.matches(':focus')) rnEl.value = cfg.right_name || '';
+  const bgEl = document.getElementById('cfg-bg');
+  if(bgEl && !bgEl.matches(':focus')) bgEl.value = cfg.bg_image || '';
+  // 同步 mode radio
+  const mode = cfg.mode || '4zone';
+  const radio = document.querySelector(`input[name="cfg-mode"][value="${mode}"]`);
+  if(radio && !radio.checked){ radio.checked = true; onModeChange(mode); }
+  // 更新 ZONE_NAMES 與答案下拉選單
+  Object.assign(ZONE_NAMES, zn);
+  for(const z of ['A','B','C','D']){
+    const opt = document.querySelector(`#f-ans-4z option[value="${z}"]`);
+    if(opt) opt.textContent = `${z}（${ZONE_NAMES[z]}）`;
+  }
+  // 更新雙隊答案選單文字
+  const lOpt = document.querySelector('#f-ans-2z option[value="A"]');
+  const rOpt = document.querySelector('#f-ans-2z option[value="B"]');
+  if(lOpt) lOpt.textContent = `左側 — ${cfg.left_name||'左側隊伍'}`;
+  if(rOpt) rOpt.textContent = `右側 — ${cfg.right_name||'右側隊伍'}`;
+  // manual mode badge
+  document.getElementById('manual-badge').classList.toggle('on', !!state.manual_mode);
+}
+
+/* ── WebSocket ──────────────────────────────────────────────── */
+function connect(){
+  const host = location.hostname || 'localhost';
+  ws = new WebSocket(`ws://${host}:8765`);
+  ws.onopen = () => {
+    document.getElementById('dot').className = 'on';
+    document.getElementById('conn').textContent = '已連接 ✓';
+  };
+  ws.onmessage = e => { state = JSON.parse(e.data); render(); };
+  ws.onclose   = () => {
+    document.getElementById('dot').className = '';
+    document.getElementById('conn').textContent = '斷線，重連中…';
+    setTimeout(connect, 3000);
+  };
+  ws.onerror = () => ws.close();
+}
+function send(obj){ if(ws && ws.readyState===1) ws.send(JSON.stringify(obj)); }
+
+/* ── 渲染 ──────────────────────────────────────────────────── */
+function render(){
+  const s = state;
+
+  // 活動設定同步
+  if(s.config) syncConfigInputs(s.config);
+
+  // 自動示範模式邏輯
+  if(autoDemo){
+    if(s.state==='reveal' && !autoDemoTimer){
+      autoDemoTimer=setTimeout(()=>{ autoDemoTimer=null; send({cmd:'next'}); }, 3200);
+    } else if(s.state==='board' || s.state==='lobby'){
+      stopAutoDemo();
+    }
+  }
+
+  // 手動備援標示
+  document.getElementById('manual-badge').classList.toggle('on', !!s.manual_mode);
+
+  // 即時人數
+  for(const z of ['A','B','C','D']){
+    document.getElementById(`lc-${z}`).textContent = `${z} ${(s.counts||{})[z]||0}`;
+  }
+
+  // 狀態標籤
+  const badges = {lobby:'🏠 大廳',question:'🎯 作答中',reveal:'📣 公布答案',board:'🏆 積分榜'};
+  document.getElementById('status-badge').textContent = badges[s.state] || s.state;
+
+  // 進度
+  document.getElementById('q-progress').textContent =
+    (s.state !== 'lobby' && s.total_q > 0)
+      ? `第 ${s.q_idx+1} 題 / 共 ${s.total_q} 題`
+      : s.total_q > 0 ? `共 ${s.total_q} 題` : '尚無題目';
+
+  // 倒數
+  const cdEl = document.getElementById('countdown-big');
+  cdEl.textContent = s.state==='question' ? s.countdown : '';
+  cdEl.style.color = s.countdown<=5 ? 'var(--red)' : 'var(--yellow)';
+
+  // 按鈕啟用
+  document.getElementById('btn-start') .disabled = s.total_q===0 || s.state==='question';
+  document.getElementById('btn-reveal').disabled = s.state!=='question';
+  document.getElementById('btn-next')  .disabled = s.state==='lobby'||s.state==='question';
+  document.getElementById('btn-board') .disabled = s.state==='lobby'||s.state==='question';
+
+  // 本題結果
+  const rr = s.round_info || {};
+  const rrEl = document.getElementById('round-result');
+  if(s.state==='reveal' && rr.answer){
+    rrEl.style.display = 'block';
+    document.getElementById('r-ans').textContent     = `${rr.answer} ${ZONE_NAMES[rr.answer]}`;
+    document.getElementById('r-correct').textContent = `${rr.correct} 人`;
+    document.getElementById('r-wrong').textContent   = `${rr.wrong} 人`;
+  } else {
+    rrEl.style.display = 'none';
+  }
+
+  // 積分
+  const scores = s.scores || {};
+  const maxScore = Math.max(1, ...Object.values(scores));
+  document.getElementById('score-rows').innerHTML = ['A','B','C','D'].map(z=>{
+    const sc = scores[z]||0;
+    const pct = sc/maxScore*100;
+    return `<div class="score-row">
+      <span style="color:${ZONE_COLORS[z]};width:60px">${z} ${ZONE_NAMES[z]}</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%;background:${ZONE_COLORS[z]}"></div></div>
+      <span style="width:40px;text-align:right">${sc}</span>
+    </div>`;
+  }).join('');
+
+  // 題目列表
+  renderQList(s);
+}
+
+function renderQList(s){
+  const qs = s.questions || [];
+  document.getElementById('q-list').innerHTML = qs.length === 0
+    ? '<div style="color:var(--muted);text-align:center;padding:20px">尚無題目，請在上方新增</div>'
+    : qs.map((q,i) => {
+      const isCur = i===s.q_idx && s.state!=='lobby';
+      return `<div class="q-item${isCur?' current':''}">
+        <div class="q-num">Q${i+1} · ${q.time}秒 · 答案：<span style="color:${ZONE_COLORS[q.answer]}">${q.answer} ${ZONE_NAMES[q.answer]}</span></div>
+        <div class="q-text">${q.text}</div>
+        <div class="q-options">${['A','B','C','D'].map(k=>`
+          <div class="q-opt${q.answer===k?' correct':''}">
+            <span class="lbl" style="color:${ZONE_COLORS[k]}">${k}</span>
+            <span class="val">${q.options[k]||'—'}</span>
+          </div>`).join('')}</div>
+        <div class="q-actions">
+          <button class="btn btn-sm btn-del" onclick="deleteQ(${i})">刪除</button>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+/* ── 操作函式 ──────────────────────────────────────────────── */
+function addQuestion(){
+  const text = document.getElementById('f-text').value.trim();
+  if(!text){ alert('請輸入題目'); return; }
+  const mode = (state.config||{}).mode || '4zone';
+  let options, answer;
+  if(mode === '2zone'){
+    options = {
+      A: document.getElementById('f-opt2L').value.trim() || '左側',
+      B: document.getElementById('f-opt2R').value.trim() || '右側',
+      C:'', D:'',
+    };
+    answer = document.getElementById('q-ans-2zone').value;
+  } else {
+    options = {
+      A: document.getElementById('f-optA').value.trim()||'選項 A',
+      B: document.getElementById('f-optB').value.trim()||'選項 B',
+      C: document.getElementById('f-optC').value.trim()||'選項 C',
+      D: document.getElementById('f-optD').value.trim()||'選項 D',
+    };
+    answer = document.getElementById('f-ans').value;
+  }
+  send({cmd:'add_q', text, options, answer,
+    time:  +document.getElementById('f-time').value,
+    image:  document.getElementById('f-img').value.trim(),
+  });
+  document.getElementById('f-text').value='';
+  ['A','B','C','D'].forEach(k=>{const el=document.getElementById(`f-opt${k}`);if(el)el.value='';});
+  ['f-opt2L','f-opt2R'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('f-img').value='';
+  document.getElementById('f-img-preview').style.display='none';
+}
+
+function deleteQ(idx){ send({cmd:'del_q',idx}); }
+
+function confirmReset(){
+  if(confirm('確定要重置所有題目和分數嗎？')) send({cmd:'reset'});
+}
+
+/* ── 圖片預覽 ───────────────────────────────────────────── */
+function previewImg(url){
+  const wrap = document.getElementById('f-img-preview');
+  const img  = document.getElementById('f-img-el');
+  if(url){ img.src=url; wrap.style.display='block'; }
+  else    { wrap.style.display='none'; }
+}
+
+/* ── 自動示範模式 ─────────────────────────────────────────── */
+let autoDemo=false, autoDemoTimer=null;
+
+function toggleAutoDemo(){
+  if(autoDemo){ stopAutoDemo(); return; }
+  const noQ = !(state.questions||[]).length;
+  if(noQ) loadSampleQuestions(8);
+  setTimeout(()=>send({cmd:'start'}), noQ?700:0);
+  autoDemo=true;
+  document.getElementById('btn-demo').textContent='⏹ 停止示範';
+  document.getElementById('btn-demo').style.background='#dc2626';
+}
+function stopAutoDemo(){
+  autoDemo=false;
+  if(autoDemoTimer){ clearTimeout(autoDemoTimer); autoDemoTimer=null; }
+  document.getElementById('btn-demo').textContent='🎬 自動示範模式';
+  document.getElementById('btn-demo').style.background='#7c3aed';
+}
+
+function loadSampleQuestions(time=20){
+  if((state.questions||[]).length > 0){
+    if(!confirm('目前已有題目，要在後面附加範例題嗎？')) return;
+  }
+  const samples = [
+    {
+      text: '以下哪一項是《加拉太書》5章22節所說的聖靈果子？',
+      options:{A:'忿怒',B:'驕傲',C:'喜樂',D:'貪婪'},
+      answer:'C', time, image:'',
+    },
+    {
+      text: '摩西帶領以色列人離開哪個國家？',
+      options:{A:'巴比倫',B:'埃及',C:'亞述',D:'波斯'},
+      answer:'B', time, image:'',
+    },
+    {
+      text: '耶穌在哪裡行了第一個神蹟，把水變成酒？',
+      options:{A:'伯利恆',B:'拿撒勒',C:'迦拿',D:'耶路撒冷'},
+      answer:'C', time: Math.round(time*1.25), image:'',
+    },
+  ];
+  for(const q of samples) send({cmd:'add_q', ...q});
+}
+
+function exportQuestions(){
+  const qs = state.questions || [];
+  if(!qs.length){ alert('目前沒有題目可以匯出'); return; }
+  const data = {
+    event_title: state.config?.event_title || '區域大挑戰',
+    zone_names:  state.config?.zone_names  || {},
+    questions:   qs,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const date = new Date().toLocaleDateString('zh-TW').replace(/\//g,'-');
+  a.download = `zone-quiz-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importQuestions(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const raw = JSON.parse(e.target.result);
+      const qs = Array.isArray(raw) ? raw : (raw.questions || []);
+      if(!qs.length){ alert('❌ 檔案中沒有找到題目'); return; }
+      // 匯入活動設定
+      if(raw.event_title || raw.zone_names){
+        send({cmd:'set_config', config:{
+          event_title: raw.event_title,
+          zone_names:  raw.zone_names,
+        }});
+      }
+      // 逐題匯入
+      for(const q of qs){
+        send({cmd:'add_q',
+          text:    q.text    || '（未填題目）',
+          options: q.options || {A:'',B:'',C:'',D:''},
+          answer:  q.answer  || 'A',
+          time:    q.time    || 20,
+        });
+      }
+      alert(`✅ 成功匯入 ${qs.length} 題`);
+    } catch(err){
+      alert('❌ 匯入失敗：請確認是正確的 JSON 格式');
+    }
+    input.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+connect();
+</script>
+</body>
+</html>

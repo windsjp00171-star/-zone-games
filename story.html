@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沉浸式敘事</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#000;overflow:hidden;width:100vw;height:100vh;
+  font-family:'Noto Serif TC','Georgia','STSong','STKaiti','KaiTi',serif}
+
+#scene-bg{
+  position:fixed;inset:0;
+  transition:background-color 3.5s ease;
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  z-index:0}
+#img-dim{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,0);
+  transition:background 2.5s ease;
+  pointer-events:none;z-index:2}
+#img-dim.on{background:rgba(0,0,0,0.5)}
+
+canvas#fx{
+  position:fixed;inset:0;pointer-events:none;z-index:3;
+  transition:opacity 2s ease}
+#overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0);
+  transition:background-color 1.4s ease;
+  pointer-events:none;z-index:20}
+#overlay.t-dark{background:rgba(0,0,0,1)}
+#overlay.t-light{background:rgba(255,255,255,1)}
+
+canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
+
+/* ── 工具列（靜止 4s 後淡出）── */
+#ui-bar{
+  position:fixed;top:16px;right:20px;
+  display:flex;gap:10px;z-index:40;
+  opacity:.55;transition:opacity .3s}
+#ui-bar:hover{opacity:1}
+#ui-bar.hidden{opacity:0}
+.ui-btn{
+  width:36px;height:36px;border-radius:50%;
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);
+  color:rgba(255,255,255,.75);font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.2s;backdrop-filter:blur(4px)}
+.ui-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+
+/* ── 章節標題 ── */
+#chapter-title{
+  position:fixed;top:7vh;left:50%;transform:translateX(-50%);
+  font-size:clamp(11px,1.5vw,18px);font-weight:300;
+  color:rgba(255,210,120,.68);
+  letter-spacing:.42em;text-align:center;white-space:nowrap;
+  opacity:0;transition:opacity 2.8s ease;
+  text-shadow:0 0 30px rgba(255,180,60,.28);
+  z-index:10}
+#chapter-title.show{opacity:1}
+
+/* ── 台詞 ── */
+#narration-wrap{
+  position:fixed;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;width:82vw;z-index:10}
+#narration-line{
+  font-size:clamp(20px,4vw,58px);
+  font-weight:300;
+  color:#fff;line-height:1.65;
+  text-shadow:0 0 80px rgba(255,200,100,.18),0 2px 12px rgba(0,0,0,.9);
+  letter-spacing:.08em;min-height:1.65em}
+
+/* 逐字動畫 */
+.ch{
+  opacity:0;display:inline-block;
+  transform:translateY(12px);
+  transition:opacity .38s ease, transform .38s ease}
+.ch.in{opacity:1;transform:translateY(0)}
+
+/* ── 人數點 ── */
+#people-row{
+  position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);
+  display:flex;gap:8px;align-items:center;
+  z-index:10;min-height:10px}
+.pdot{
+  width:5px;height:5px;border-radius:50%;
+  background:rgba(255,255,255,.32);
+  animation:pd 2.8s ease-in-out infinite}
+@keyframes pd{
+  0%,100%{opacity:.18;transform:scale(1)}
+  50%{opacity:.6;transform:scale(1.5)}}
+
+/* ── 場景編號 ── */
+#scene-num{
+  position:fixed;bottom:2.8vh;right:2.8vw;
+  font-size:10px;color:rgba(255,255,255,.16);
+  letter-spacing:.14em;z-index:10;font-weight:300}
+#audio-unlock{
+  position:fixed;inset:0;z-index:200;
+  display:flex;align-items:flex-end;justify-content:center;
+  padding-bottom:9vh;pointer-events:none}
+#audio-unlock span{
+  font-size:clamp(11px,1.3vw,14px);color:rgba(255,255,255,.3);
+  letter-spacing:.18em;font-family:'Noto Serif TC',Georgia,serif;
+  animation:blink 2.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
+#audio-unlock.gone{display:none}
+#trigger-flash{
+  position:fixed;inset:0;z-index:190;
+  pointer-events:none;opacity:0;
+  transition:opacity 0.06s ease-out}
+#trigger-flash.active{
+  opacity:1;
+  transition:opacity 0.06s ease-in;
+  animation:flash-fade 0.7s ease-out forwards}
+@keyframes flash-fade{
+  0%{opacity:1}
+  18%{opacity:.85}
+  100%{opacity:0}}
+</style>
+</head>
+<body>
+
+<div id="scene-bg"></div>
+<div id="img-dim"></div>
+<canvas id="fx"></canvas>
+<div id="overlay"></div>
+<div id="trigger-flash"></div>
+<canvas id="cursor-canvas"></canvas>
+
+<div id="ui-bar">
+  <button class="ui-btn" id="audio-btn" title="音效">🔇</button>
+  <button class="ui-btn" id="fs-btn"    title="全螢幕">⛶</button>
+</div>
+
+<div id="chapter-title"></div>
+<div id="narration-wrap"><div id="narration-line"></div></div>
+<div id="people-row"></div>
+<div id="scene-num"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  主題系統（?theme=church | wedding | camp）
+// ══════════════════════════════════════════════════════════════
+const _THEMES = {
+  church: {
+    accent:     '#f0c060', rgb: '240,192,96',
+    cursor:     { Right:'#ffd060', Left:'#80e8ff' },
+    titleClr:   'rgba(255,210,120,.68)',
+    hintClr:    '#ffd060',  hintRgb: '255,220,100',
+    flashRgb:   '255,220,100',
+    font:       "'Noto Serif TC','Georgia',serif",
+    transLight: false,
+  },
+  wedding: {
+    accent:     '#f0a0b8', rgb: '240,160,184',
+    cursor:     { Right:'#f0a0b8', Left:'#d4a0e8' },
+    titleClr:   'rgba(255,180,200,.70)',
+    hintClr:    '#f0a0b8',  hintRgb: '255,160,200',
+    flashRgb:   '255,160,200',
+    font:       "'Noto Serif TC','Georgia',serif",
+    transLight: true,
+  },
+  camp: {
+    accent:     '#34d399', rgb: '52,211,153',
+    cursor:     { Right:'#34d399', Left:'#fb923c' },
+    titleClr:   'rgba(80,240,190,.72)',
+    hintClr:    '#34d399',  hintRgb: '52,211,153',
+    flashRgb:   '52,211,153',
+    font:       "'Noto Sans TC','PingFang TC','Microsoft YaHei',sans-serif",
+    transLight: false,
+  },
+};
+const THEME_KEY = new URLSearchParams(location.search).get('theme') || 'church';
+const T = _THEMES[THEME_KEY] || _THEMES.church;
+document.body.style.fontFamily = T.font;
+
+// ══════════════════════════════════════════════════════════════
+//  Story WebSocket
+// ══════════════════════════════════════════════════════════════
+const ws = new WebSocket(`ws://${location.hostname}:8767`);
+
+// ══════════════════════════════════════════════════════════════
+//  Ambient Audio（Web Audio API 合成，不需音訊檔案）
+// ══════════════════════════════════════════════════════════════
+const Ambient = (() => {
+  let _ctx = null, _nodes = [], _muted = true, _cur = '';
+
+  // 每種特效對應的和聲比例（以根音為 1）
+  const CHORDS = {
+    stars:        { base: 196,   ratios: [1, 1.5, 2, 3, 4],          vol: 0.028 },
+    embers:       { base: 110,   ratios: [1, 1.333, 1.498, 2],       vol: 0.030 },
+    golden_ray:   { base: 174.6, ratios: [1, 1.25, 1.5, 2, 2.5],    vol: 0.032 },
+    bread_rain:   { base: 261.6, ratios: [1, 1.25, 1.498, 2],        vol: 0.026 },
+    golden_bloom: { base: 261.6, ratios: [1, 1.25, 1.5, 1.875, 2.5],vol: 0.036 },
+    petal_rain:   { base: 220,   ratios: [1, 1.25, 1.5, 1.875],       vol: 0.024 },
+  };
+
+  function _init() {
+    if (_ctx) return;
+    _ctx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function _stop(dur = 2.0) {
+    const snap = _nodes; _nodes = [];
+    snap.forEach(n => {
+      if (n.gain) {
+        try {
+          n.gain.cancelScheduledValues(_ctx.currentTime);
+          n.gain.setValueAtTime(n.gain.value, _ctx.currentTime);
+          n.gain.linearRampToValueAtTime(0, _ctx.currentTime + dur);
+        } catch(e){}
+      }
+    });
+    setTimeout(() => snap.forEach(n => { try { n.disconnect(); } catch(e){} }), (dur + .5) * 1000);
+  }
+
+  function play(effect) {
+    _init();
+    if (_muted || !_ctx || effect === _cur) return;
+    _cur = effect;
+    _stop();
+    const p = CHORDS[effect];
+    if (!p) return;
+
+    const master = _ctx.createGain();
+    master.gain.setValueAtTime(0, _ctx.currentTime);
+    master.gain.linearRampToValueAtTime(p.vol, _ctx.currentTime + 5);
+    master.connect(_ctx.destination);
+    _nodes.push(master);
+
+    p.ratios.forEach((r, i) => {
+      const osc = _ctx.createOscillator();
+      const g   = _ctx.createGain();
+      const lfo = _ctx.createOscillator();
+      const lg  = _ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.value = p.base * r * (1 + (i % 2 === 0 ? 0.0025 : -0.0025));
+      g.gain.value = (1 / p.ratios.length) * (i === 0 ? 1.1 : 0.85);
+
+      lfo.frequency.value = 0.14 + i * 0.07;
+      lg.gain.value = 0.7 + i * 0.4;
+
+      lfo.connect(lg); lg.connect(osc.frequency);
+      osc.connect(g);  g.connect(master);
+      osc.start(); lfo.start();
+      _nodes.push(osc, g, lfo, lg);
+    });
+  }
+
+  function setMute(v) {
+    _muted = v;
+    if (_muted) { _cur = ''; _stop(); }
+  }
+
+  return { play, setMute, get muted() { return _muted; }, init: _init };
+})();
+
+// ══════════════════════════════════════════════════════════════
+//  BGM（背景音樂 — 支援 URL 或本機音訊檔）
+// ══════════════════════════════════════════════════════════════
+const BGM = (() => {
+  let _cur = null;
+  let _muted = false;
+
+  function _fadeVol(audio, target, ms) {
+    const start = audio.volume;
+    const t0 = performance.now();
+    function step(t) {
+      const p = Math.min(1, (t - t0) / ms);
+      audio.volume = start + (target - start) * p;
+      if (p < 1) requestAnimationFrame(step);
+      else if (target === 0) { audio.pause(); audio.src = ''; }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function play(url, vol = 0.65) {
+    if (_muted) vol = 0;
+    if (!url) { stop(); return; }
+    if (_cur && _cur._url === url) return;
+    const prev = _cur;
+    const next = new Audio(url);
+    next.loop = true;
+    next.volume = 0;
+    next._url = url;
+    _cur = next;
+    next.play().catch(() => {});
+    _fadeVol(next, _muted ? 0 : vol, 2200);
+    if (prev) _fadeVol(prev, 0, 1800);
+  }
+
+  function stop() {
+    if (_cur) { _fadeVol(_cur, 0, 1500); _cur = null; }
+  }
+
+  function setMute(m) {
+    _muted = m;
+    if (_cur) _cur.volume = m ? 0 : (_cur._targetVol || 0.65);
+  }
+
+  return { play, stop, setMute };
+})();
+
+// ══════════════════════════════════════════════════════════════
+//  粒子畫布
+// ══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('fx');
+const ctx    = canvas.getContext('2d');
+let W = 0, H = 0;
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', () => { resize(); resizeCursorCanvas(); initEffect(activeEffect); });
+
+// ── 粒子工廠 ────────────────────────────────────────────────
+let particles = [], activeEffect = '';
+
+const spawn = {
+  star() {
+    return { type:'star',
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*1.6+.3,
+      vx:(Math.random()-.5)*.16, vy:(Math.random()-.5)*.16,
+      a:Math.random(), da:(Math.random()-.5)*.007 };
+  },
+  ember() {
+    return { type:'ember',
+      x:Math.random()*W, y:H+Math.random()*120,
+      r:Math.random()*2.4+.8,
+      vx:(Math.random()-.5)*1.0, vy:-(Math.random()*1.5+.6),
+      a:Math.random()*.75+.25, hue:18+Math.random()*28 };
+  },
+  mote() {
+    return { type:'mote',
+      x:W/2+(Math.random()-.5)*W*.8, y:Math.random()*H,
+      r:Math.random()*2.2+.5,
+      vx:(Math.random()-.5)*.22, vy:(Math.random()-.5)*.22,
+      a:Math.random()*.75, da:(Math.random()-.5)*.005 };
+  },
+  bread() {
+    return { type:'bread',
+      x:Math.random()*W, y:-24-Math.random()*220,
+      r:Math.random()*10+7,
+      vx:(Math.random()-.5)*.5, vy:Math.random()*1.5+.7,
+      a:Math.random()*.5+.4,
+      rot:Math.random()*Math.PI*2, dr:(Math.random()-.5)*.038,
+      isFish:Math.random()<.28 };
+  },
+  bloom() {
+    return { type:'bloom',
+      x:W/2+(Math.random()-.5)*W*.6,
+      y:H/2+(Math.random()-.5)*H*.6,
+      r:Math.random()*22+5, vr:Math.random()*2.6+.8,
+      a:Math.random()*.35+.1 };
+  },
+  petal() {
+    return { type:'petal',
+      x:Math.random()*W, y:-20-Math.random()*H*.5,
+      rx:6+Math.random()*10, ry:4+Math.random()*6,
+      vx:(Math.random()-.5)*.6, vy:.5+Math.random()*1.2,
+      a:.4+Math.random()*.5,
+      rot:Math.random()*Math.PI*2, dr:(Math.random()-.5)*.025,
+      hue: 340+Math.random()*30 };
+  },
+};
+
+function initEffect(eff) {
+  activeEffect = eff;
+  particles = [];
+  if      (eff==='stars')        { for(let i=0;i<250;i++) particles.push(spawn.star()); }
+  else if (eff==='embers')       { for(let i=0;i<110;i++) particles.push(spawn.ember()); }
+  else if (eff==='golden_ray')   { for(let i=0;i<150;i++) particles.push(spawn.mote()); }
+  else if (eff==='bread_rain')   { for(let i=0;i<65;i++)  particles.push(spawn.bread()); }
+  else if (eff==='petal_rain')   { for(let i=0;i<90;i++)  particles.push(spawn.petal()); }
+  else if (eff==='golden_bloom') {
+    for(let i=0;i<190;i++) particles.push(spawn.star());
+    for(let i=0;i<44;i++)  particles.push(spawn.bloom());
+  }
+}
+
+function updateParticles() {
+  for (const p of particles) {
+    if      (p.type==='star')  { p.x+=p.vx; p.y+=p.vy; p.a+=p.da; if(p.a<=0||p.a>=1)p.da*=-1; if(p.x<-12)p.x=W+12;if(p.x>W+12)p.x=-12;if(p.y<-12)p.y=H+12;if(p.y>H+12)p.y=-12; }
+    else if (p.type==='ember') { p.x+=p.vx; p.y+=p.vy; p.a-=.0020; if(p.y<-22||p.a<=0) Object.assign(p,spawn.ember()); }
+    else if (p.type==='mote')  { p.x+=p.vx; p.y+=p.vy; p.a+=p.da; if(p.a<=0||p.a>=.78)p.da*=-1; }
+    else if (p.type==='bread') { p.x+=p.vx; p.y+=p.vy; p.rot+=p.dr; if(p.y>H+32)Object.assign(p,spawn.bread()); }
+    else if (p.type==='bloom') { p.r+=p.vr; p.a-=.0020; if(p.a<=0)Object.assign(p,spawn.bloom()); }
+    else if (p.type==='petal') { p.x+=p.vx; p.y+=p.vy; p.rot+=p.dr; if(p.y>H+24)Object.assign(p,spawn.petal()); }
+  }
+}
+
+function drawParticles() {
+  ctx.clearRect(0,0,W,H);
+
+  if (activeEffect==='golden_ray') {
+    const g=ctx.createRadialGradient(W/2,0,0,W/2,H*.5,H*.9);
+    g.addColorStop(0,'rgba(255,215,70,.15)'); g.addColorStop(.5,'rgba(255,175,35,.05)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  }
+  if (activeEffect==='golden_bloom') {
+    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.6);
+    g.addColorStop(0,'rgba(255,200,55,.15)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  }
+
+  for (const p of particles) {
+    if (p.a<=0) continue;
+    ctx.save(); ctx.globalAlpha=Math.min(1,p.a);
+    switch(p.type) {
+      case 'star':
+        ctx.shadowColor='rgba(200,225,255,.95)'; ctx.shadowBlur=10;
+        ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
+      case 'ember':
+        ctx.shadowColor=`hsl(${p.hue},100%,65%)`; ctx.shadowBlur=12;
+        ctx.fillStyle=`hsl(${p.hue},100%,60%)`;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
+      case 'mote':
+        ctx.shadowColor='rgba(255,220,100,.65)'; ctx.shadowBlur=16;
+        ctx.fillStyle='rgba(255,232,155,.92)';
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); break;
+      case 'bread':
+        ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+        if (p.isFish) {
+          ctx.fillStyle='rgba(155,135,95,.9)';
+          ctx.beginPath(); ctx.ellipse(0,0,p.r*1.6,p.r*.8,0,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle='rgba(130,110,70,.9)';
+          ctx.beginPath(); ctx.moveTo(p.r*1.3,0); ctx.lineTo(p.r*2,-p.r*.6); ctx.lineTo(p.r*2,p.r*.6); ctx.closePath(); ctx.fill();
+        } else {
+          const bw=p.r*2,bh=p.r*1.2;
+          ctx.fillStyle='rgba(192,148,62,.9)';
+          ctx.beginPath();
+          if(ctx.roundRect) ctx.roundRect(-bw/2,-bh/2,bw,bh,p.r*.35); else ctx.rect(-bw/2,-bh/2,bw,bh);
+          ctx.fill();
+        }
+        break;
+      case 'bloom':
+        ctx.strokeStyle=`rgba(255,198,58,${p.a})`; ctx.lineWidth=1.8;
+        ctx.shadowColor='rgba(255,178,38,.45)'; ctx.shadowBlur=10;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.stroke(); break;
+      case 'petal':
+        ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+        ctx.shadowColor=`hsla(${p.hue},80%,75%,.5)`; ctx.shadowBlur=6;
+        ctx.fillStyle=`hsla(${p.hue},75%,80%,${p.a})`;
+        ctx.beginPath(); ctx.ellipse(0,0,p.rx,p.ry,0,0,Math.PI*2); ctx.fill(); break;
+    }
+    ctx.restore();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  游標畫布
+// ══════════════════════════════════════════════════════════════
+const cc   = document.getElementById('cursor-canvas');
+const cctx = cc.getContext('2d');
+let CW = 0, CH = 0;
+
+function resizeCursorCanvas() {
+  CW = cc.width  = window.innerWidth;
+  CH = cc.height = window.innerHeight;
+}
+resizeCursorCanvas();
+
+const CURSOR_COLOR = T.cursor;
+const DWELL_MS     = 2000;
+const STILL_NORM   = 0.038;
+
+const cursorState = {};
+let currentTargets = [];
+
+// 觸發爆發特效
+const fireBursts = [];
+function addBurst(x, y, col) { fireBursts.push({x, y, col, t: performance.now()}); }
+
+function _cursorMoved(s, nx, ny) {
+  const dx = nx - s.stableX, dy = (ny - s.stableY) * (CH/CW);
+  return Math.sqrt(dx*dx+dy*dy) > STILL_NORM;
+}
+function updateCursorData(arr) {
+  const now = performance.now(), seen = new Set();
+  for (const c of arr) {
+    seen.add(c.id);
+    if (!cursorState[c.id]) {
+      cursorState[c.id] = {x:c.x,y:c.y,hand:c.hand,stableX:c.x,stableY:c.y,stillSince:now,fired:false};
+    } else {
+      const s = cursorState[c.id];
+      if (_cursorMoved(s, c.x, c.y)) { s.stableX=c.x; s.stableY=c.y; s.stillSince=now; s.fired=false; }
+      s.x=c.x; s.y=c.y; s.hand=c.hand;
+    }
+  }
+  for (const k of Object.keys(cursorState)) { if (!seen.has(+k)) delete cursorState[k]; }
+}
+
+function _inTarget(s, t) {
+  const dx=s.x-t.x, dy=(s.y-t.y)*(CH/CW);
+  return Math.sqrt(dx*dx+dy*dy) <= t.r;
+}
+
+function checkDwellTriggers(now) {
+  if (!currentTargets.length) return;
+  for (const s of Object.values(cursorState)) {
+    if (s.fired) continue;
+    if (now - s.stillSince < DWELL_MS) continue;
+    for (const t of currentTargets) {
+      if (_inTarget(s, t)) {
+        s.fired = true;
+        addBurst(t.x, t.y, CURSOR_COLOR[s.hand] || '#ffd060');
+        _fireCursorAction(t);
+        break;
+      }
+    }
+  }
+}
+
+function _flashTrigger() {
+  const flash = document.getElementById('trigger-flash');
+  if (!flash) return;
+  flash.style.background = `radial-gradient(ellipse at center, rgba(${T.flashRgb},0.92) 0%, rgba(${T.flashRgb},0.55) 40%, transparent 72%)`;
+  flash.classList.add('active');
+  setTimeout(() => flash.classList.remove('active'), 700);
+}
+
+function _fireCursorAction(t) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  _flashTrigger();
+  if      (t.action === 'next') ws.send(JSON.stringify({cmd:'next'}));
+  else if (t.action === 'prev') ws.send(JSON.stringify({cmd:'prev'}));
+  else if (t.action === 'goto') ws.send(JSON.stringify({cmd:'goto', idx: t.idx||0}));
+}
+
+// ── 手部提示 ─────────────────────────────────────────────────
+let noHandSince = performance.now();
+const HINT_DELAY = 4500;
+
+function drawHandHint(now) {
+  if (!currentTargets.length) return;
+  if (Object.keys(cursorState).length > 0) { noHandSince = now; return; }
+  const elapsed = now - noHandSince;
+  if (elapsed < HINT_DELAY) return;
+  const alpha = Math.min(1, (elapsed-HINT_DELAY)/900) * (.5 + .28*Math.sin(now*.0024));
+  const hx = CW*.5, hy = CH*.82;
+  const pulse = 16 + 7*Math.sin(now*.003);
+  cctx.save(); cctx.globalAlpha = alpha;
+  cctx.strokeStyle=T.hintClr; cctx.lineWidth=1.5;
+  cctx.shadowColor=T.hintClr; cctx.shadowBlur=16;
+  cctx.beginPath(); cctx.arc(hx, hy, pulse, 0, Math.PI*2); cctx.stroke();
+  cctx.shadowBlur=10; cctx.fillStyle=`rgba(${T.hintRgb},.9)`;
+  const fs = Math.max(12, Math.round(CW*.016));
+  cctx.font=`300 ${fs}px 'Noto Serif TC',Georgia,serif`;
+  cctx.textAlign='center'; cctx.textBaseline='top';
+  cctx.fillText('請將手移向光圈', hx, hy + pulse + fs*.4);
+  cctx.restore();
+}
+
+// ── 爆發效果 ─────────────────────────────────────────────────
+function drawBursts(now) {
+  for (let i = fireBursts.length-1; i >= 0; i--) {
+    const b = fireBursts[i];
+    const age = now - b.t;
+    if (age > 1400) { fireBursts.splice(i, 1); continue; }
+    const p = age/1400, bx = b.x*CW, by = b.y*CH;
+    cctx.save();
+    for (let r=1; r<=3; r++) {
+      cctx.globalAlpha = (1-p)*(1.1-r*.3);
+      cctx.strokeStyle = b.col;
+      cctx.lineWidth = 3-r*.6;
+      cctx.shadowColor = b.col; cctx.shadowBlur = 20;
+      cctx.beginPath(); cctx.arc(bx, by, p*CW*(0.04+r*.024), 0, Math.PI*2); cctx.stroke();
+    }
+    cctx.restore();
+  }
+}
+
+function drawCursors(now) {
+  cctx.clearRect(0, 0, CW, CH);
+  if (!CW) return;
+
+  // 目標圈
+  for (const t of currentTargets) {
+    const tx=t.x*CW, ty=t.y*CH, tr=t.r*CW;
+    const pulse = .62+.38*Math.sin(now*.0026);
+    cctx.save();
+    cctx.fillStyle=`rgba(${T.rgb},${.09*pulse})`;
+    cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.fill();
+    cctx.strokeStyle=`rgba(${T.rgb},${.62*pulse})`;
+    cctx.lineWidth=1.8;
+    cctx.shadowColor=T.accent; cctx.shadowBlur=18;
+    cctx.beginPath(); cctx.arc(tx,ty,tr,0,Math.PI*2); cctx.stroke();
+    cctx.strokeStyle=`rgba(${T.rgb},${.22*pulse})`;
+    cctx.lineWidth=1; cctx.shadowBlur=6;
+    cctx.beginPath(); cctx.arc(tx,ty,tr*1.16,0,Math.PI*2); cctx.stroke();
+    if (t.label) {
+      const fs = Math.max(13, Math.round(tr*.5));
+      cctx.shadowBlur=10; cctx.fillStyle=`rgba(${T.rgb},${.9*pulse})`;
+      cctx.font=`300 ${fs}px ${T.font}`;
+      cctx.textAlign='center'; cctx.textBaseline='middle';
+      cctx.fillText(t.label, tx, ty);
+    }
+    cctx.restore();
+  }
+
+  // 游標
+  for (const s of Object.values(cursorState)) {
+    const cx=s.x*CW, cy=s.y*CH;
+    const col=CURSOR_COLOR[s.hand]||'#fff';
+    const elapsed=now-s.stillSince;
+    const progress=Math.min(1, elapsed/DWELL_MS);
+    const onTarget=currentTargets.some(t=>_inTarget(s,t));
+
+    cctx.save();
+    cctx.shadowColor=col; cctx.shadowBlur=22;
+    cctx.fillStyle=col;
+    cctx.beginPath(); cctx.arc(cx,cy,6,0,Math.PI*2); cctx.fill();
+    cctx.strokeStyle=col+'55'; cctx.lineWidth=1.5; cctx.shadowBlur=10;
+    cctx.beginPath(); cctx.arc(cx,cy,20,0,Math.PI*2); cctx.stroke();
+    if (onTarget && progress>.015) {
+      cctx.strokeStyle=col; cctx.lineWidth=3.5; cctx.shadowBlur=20;
+      cctx.beginPath();
+      cctx.arc(cx,cy,20,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);
+      cctx.stroke();
+    }
+    if (onTarget && progress>=1) {
+      cctx.globalAlpha=.6; cctx.strokeStyle=col; cctx.lineWidth=2;
+      cctx.shadowBlur=30;
+      cctx.beginPath(); cctx.arc(cx,cy,28,0,Math.PI*2); cctx.stroke();
+    }
+    cctx.restore();
+  }
+
+  drawBursts(now);
+}
+
+// ── 游標 WebSocket ────────────────────────────────────────────
+let cursorWs = null;
+function connectCursorWs() {
+  try {
+    cursorWs = new WebSocket(`ws://${location.hostname}:8769`);
+    cursorWs.onmessage = e => { const d=JSON.parse(e.data); if(Array.isArray(d.cursors))updateCursorData(d.cursors); };
+    cursorWs.onclose = () => {
+      for (const k of Object.keys(cursorState)) delete cursorState[k];
+      setTimeout(connectCursorWs, 2500);
+    };
+    cursorWs.onerror = () => cursorWs.close();
+  } catch(_) {}
+}
+connectCursorWs();
+
+// ══════════════════════════════════════════════════════════════
+//  動畫主迴圈
+// ══════════════════════════════════════════════════════════════
+(function loop() {
+  const now = performance.now();
+  updateParticles();
+  drawParticles();
+  checkDwellTriggers(now);
+  drawCursors(now);
+  drawHandHint(now);
+  requestAnimationFrame(loop);
+})();
+
+// ══════════════════════════════════════════════════════════════
+//  場景邏輯
+// ══════════════════════════════════════════════════════════════
+const bgEl      = document.getElementById('scene-bg');
+const dimEl     = document.getElementById('img-dim');
+const overlayEl = document.getElementById('overlay');
+const chapterEl = document.getElementById('chapter-title');
+const lineEl    = document.getElementById('narration-line');
+const peopleEl  = document.getElementById('people-row');
+const numEl     = document.getElementById('scene-num');
+
+let currentSceneId = null;
+let narLines = [], narIdx = 0, narTimer = null;
+
+function applyScene(scene) {
+  if (scene.id === currentSceneId) return;
+  const first = currentSceneId === null;
+  currentSceneId = scene.id;
+  if (first) { _loadScene(scene); return; }
+  const transClass = T.transLight ? 't-light' : 't-dark';
+  overlayEl.classList.add(transClass);
+  setTimeout(() => { _loadScene(scene); setTimeout(() => overlayEl.classList.remove(transClass), 100); }, 1400);
+}
+
+function _loadScene(scene) {
+  bgEl.style.backgroundColor = scene.bg || '#000';
+  if (scene.bg_image) {
+    bgEl.style.backgroundImage = `url('${scene.bg_image}')`;
+    dimEl.classList.add('on');
+    canvas.style.opacity = '.42';
+  } else {
+    bgEl.style.backgroundImage = 'none';
+    dimEl.classList.remove('on');
+    canvas.style.opacity = '1';
+  }
+
+  initEffect(scene.effect || '');
+  Ambient.play(scene.effect || '');
+  BGM.play(scene.bgm || '', scene.bgm_vol ?? 0.65);
+
+  // 重置游標停留
+  currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
+  for (const s of Object.values(cursorState)) { s.fired=false; s.stillSince=performance.now(); }
+  noHandSince = performance.now();
+
+  // 章節標題
+  chapterEl.classList.remove('show');
+  chapterEl.style.color = T.titleClr;
+  setTimeout(() => {
+    chapterEl.textContent = scene.chapter || '';
+    if (scene.chapter) chapterEl.classList.add('show');
+  }, 400);
+
+  // 旁白
+  if (narTimer) clearTimeout(narTimer);
+  lineEl.innerHTML = '';
+  narLines = [...(scene.lines || [])];
+  narIdx   = 0;
+  narTimer = setTimeout(showNextLine, 1600);
+}
+
+// 逐字顯示
+function showNextLine() {
+  if (narIdx >= narLines.length) return;
+  const line = narLines[narIdx++];
+
+  // 淡出目前文字
+  lineEl.querySelectorAll('.ch').forEach(s => { s.style.opacity='0'; s.style.transform='translateY(-8px)'; });
+
+  setTimeout(() => {
+    lineEl.innerHTML = '';
+    if (!line) {
+      if (narIdx < narLines.length) narTimer = setTimeout(showNextLine, 500);
+      return;
+    }
+    // 建立逐字 span
+    [...line].forEach((ch, i) => {
+      const s = document.createElement('span');
+      s.className = 'ch';
+      s.textContent = ch === ' ' ? ' ' : ch;
+      s.style.transitionDelay = (i * 58) + 'ms';
+      lineEl.appendChild(s);
+    });
+    // 強制 reflow 後觸發動畫
+    lineEl.offsetHeight;
+    lineEl.querySelectorAll('.ch').forEach(s => s.classList.add('in'));
+
+    const revealMs = line.length * 58 + 380;
+    const holdMs   = Math.max(4800, revealMs + 2200);
+    if (narIdx < narLines.length) narTimer = setTimeout(showNextLine, holdMs);
+  }, 520);
+}
+
+function updatePeople(n) {
+  peopleEl.innerHTML = '';
+  const count = Math.min(n, 30);
+  for (let i=0; i<count; i++) {
+    const d = document.createElement('div');
+    d.className = 'pdot';
+    d.style.animationDelay = (i*.1) + 's';
+    peopleEl.appendChild(d);
+  }
+}
+
+ws.onmessage = e => {
+  const d = JSON.parse(e.data);
+  if (d.scene) applyScene(d.scene);
+  updatePeople(d.total || 0);
+  numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
+};
+
+// ══════════════════════════════════════════════════════════════
+//  工具列（音效、全螢幕）
+// ══════════════════════════════════════════════════════════════
+const audioBtn = document.getElementById('audio-btn');
+const fsBtn    = document.getElementById('fs-btn');
+const uiBar    = document.getElementById('ui-bar');
+
+let _hideTimer = null;
+function showBar() {
+  uiBar.classList.remove('hidden');
+  clearTimeout(_hideTimer);
+  _hideTimer = setTimeout(() => uiBar.classList.add('hidden'), 4000);
+}
+window.addEventListener('mousemove', showBar);
+showBar();
+
+audioBtn.onclick = () => {
+  Ambient.init();
+  const muted = !Ambient.muted;
+  Ambient.setMute(muted);
+  BGM.setMute(muted);
+  audioBtn.textContent = muted ? '🔇' : '🔊';
+  if (!muted && currentSceneId) {
+    // 重播當前場景音效
+    const eff = document.getElementById('scene-bg').dataset.effect || '';
+    Ambient.play(eff);
+  }
+};
+
+fsBtn.onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+    fsBtn.textContent = '⊠';
+  } else {
+    document.exitFullscreen?.();
+    fsBtn.textContent = '⛶';
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  fsBtn.textContent = document.fullscreenElement ? '⊠' : '⛶';
+});
+
+// 在 _loadScene 時記錄當前 effect 供音效恢復使用
+const _origLoadScene = _loadScene;
+
+const unlockEl = document.getElementById('audio-unlock');
+document.addEventListener('click', function _unlock() {
+  Ambient.init();
+  unlockEl.classList.add('gone');
+  document.removeEventListener('click', _unlock);
+}, { once: true });
+</script>
+<div id="audio-unlock"><span>點擊畫面以開啟音效</span></div>
+</body>
+</html>

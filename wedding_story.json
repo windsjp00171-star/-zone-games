@@ -1,0 +1,99 @@
+[
+  {
+    "id": "prelude",
+    "chapter": "序幕  ·  賓客入場",
+    "lines": [
+      "每一位的到來，都是祝福——",
+      "今天，你們都是這段愛情的見證者。",
+      "請找到你的位置，故事即將開始。"
+    ],
+    "bg": "#120810",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "count_gte", "value": 5 }
+  },
+  {
+    "id": "entrance",
+    "chapter": "第一章  ·  新人入場",
+    "lines": [
+      "音樂響起——",
+      "所有人，請轉身。",
+      "她，來了。"
+    ],
+    "bg": "#1a0814",
+    "bg_image": "",
+    "effect": "petal_rain",
+    "trigger": { "kind": "auto", "seconds": 10 }
+  },
+  {
+    "id": "vows",
+    "chapter": "第二章  ·  交換誓詞",
+    "lines": [
+      "無論順境逆境，富足貧窮，",
+      "健康疾病，不論任何境況——",
+      "「我願意。」"
+    ],
+    "bg": "#150c04",
+    "bg_image": "",
+    "effect": "golden_ray",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.5, "y": 0.65, "r": 0.08, "label": "見證", "action": "next" }
+    ]
+  },
+  {
+    "id": "rings",
+    "chapter": "第三章  ·  交換戒指",
+    "lines": [
+      "以此戒指，",
+      "我將我的心交給你，",
+      "直到永遠。"
+    ],
+    "bg": "#160a06",
+    "bg_image": "",
+    "effect": "embers",
+    "trigger": { "kind": "auto", "seconds": 11 },
+    "targets": [
+      { "x": 0.5, "y": 0.6, "r": 0.075, "label": "永恆", "action": "next" }
+    ]
+  },
+  {
+    "id": "kiss",
+    "chapter": "第四章  ·  此刻見證",
+    "lines": [
+      "此刻——",
+      "讓全世界都看見。",
+      ""
+    ],
+    "bg": "#120810",
+    "bg_image": "",
+    "effect": "golden_bloom",
+    "trigger": { "kind": "spread", "zones": 2 }
+  },
+  {
+    "id": "toast",
+    "chapter": "第五章  ·  祝福時刻",
+    "lines": [
+      "願你們的愛，",
+      "成為彼此最溫柔的庇護，",
+      "願每一天都值得被記住。"
+    ],
+    "bg": "#0e0a14",
+    "bg_image": "",
+    "effect": "petal_rain",
+    "trigger": { "kind": "auto", "seconds": 12 }
+  },
+  {
+    "id": "close",
+    "chapter": "",
+    "lines": [
+      "謝謝你們的到來。",
+      "帶著祝福，帶著喜樂——",
+      ""
+    ],
+    "bg": "#120810",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "none" }
+  }
+]

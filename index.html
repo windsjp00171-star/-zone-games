@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>互動體驗系統</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#0a090f;color:#e8e8f0;
+  font-family:'Segoe UI','PingFang TC','Microsoft YaHei',sans-serif;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:32px 20px}
+
+canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+.wrap{position:relative;z-index:1;width:100%;max-width:800px}
+
+.logo{
+  text-align:center;margin-bottom:44px}
+.logo h1{
+  font-size:clamp(20px,3.5vw,30px);font-weight:700;
+  color:#f0c060;letter-spacing:.12em;margin-bottom:8px}
+.logo p{font-size:13px;color:#666;letter-spacing:.06em}
+
+/* product sections */
+.product-section{margin-bottom:36px}
+.product-section-title{
+  font-size:11px;color:#555;letter-spacing:.16em;text-transform:uppercase;
+  margin-bottom:14px;padding-left:2px;
+  border-left:2px solid #333;padding-left:10px}
+
+.card-grid{
+  display:grid;gap:12px;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+
+.card{
+  background:#111318;border:1px solid #1e2028;border-radius:14px;
+  padding:20px 18px;text-decoration:none;color:inherit;
+  display:flex;flex-direction:column;gap:8px;
+  transition:.18s;cursor:pointer}
+.card:hover{
+  border-color:#f0c060;background:#14130a;
+  transform:translateY(-2px);
+  box-shadow:0 8px 28px rgba(240,192,96,.12)}
+.card.rose:hover{
+  border-color:#f0a0b8;background:#130e11;
+  box-shadow:0 8px 28px rgba(240,160,184,.12)}
+.card.muted{opacity:.55;cursor:default;pointer-events:none}
+.card-icon{font-size:26px;line-height:1}
+.card-name{
+  font-size:15px;font-weight:700;color:#eee}
+.card-desc{font-size:12px;color:#666;line-height:1.6}
+.card-tag{
+  margin-top:4px;font-size:10px;letter-spacing:.1em;
+  color:#f0c060;border:1px solid rgba(240,192,96,.3);
+  border-radius:999px;padding:2px 9px;align-self:flex-start}
+.card.rose .card-tag{color:#f0a0b8;border-color:rgba(240,160,184,.3)}
+.card.teal:hover{
+  border-color:#34d399;background:#0a1210;
+  box-shadow:0 8px 28px rgba(52,211,153,.12)}
+.card.teal .card-tag{color:#34d399;border-color:rgba(52,211,153,.3)}
+
+.divider{
+  height:1px;background:#1a1a22;margin:10px 0 30px}
+
+footer{
+  position:relative;z-index:1;text-align:center;
+  font-size:11px;color:#333;margin-top:8px;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div class="wrap">
+  <div class="logo">
+    <h1>⬡ 互動體驗系統</h1>
+    <p>INTERACTIVE EXPERIENCE PLATFORM</p>
+  </div>
+
+  <!-- Story engine tools -->
+  <div class="product-section">
+    <div class="product-section-title">沉浸式敘事引擎</div>
+    <div class="card-grid">
+      <a class="card" href="story.html?theme=church">
+        <span class="card-icon">✝️</span>
+        <div class="card-name">故事大螢幕（教會）</div>
+        <div class="card-desc">金色主題，適合教會主日、查經、特會等活動</div>
+        <span class="card-tag">?theme=church</span>
+      </a>
+      <a class="card rose" href="story.html?theme=wedding">
+        <span class="card-icon">💍</span>
+        <div class="card-name">故事大螢幕（婚禮）</div>
+        <div class="card-desc">玫瑰粉主題，白色轉場，適合婚禮典禮投影</div>
+        <span class="card-tag">?theme=wedding</span>
+      </a>
+      <a class="card teal" href="story.html?theme=camp">
+        <span class="card-icon">⛺</span>
+        <div class="card-name">故事大螢幕（營隊）</div>
+        <div class="card-desc">青綠橙主題，無衫線字體，適合青年營隊、學校活動</div>
+        <span class="card-tag">?theme=camp</span>
+      </a>
+      <a class="card" href="story_host.html">
+        <span class="card-icon">🎛</span>
+        <div class="card-name">主持人控制台</div>
+        <div class="card-desc">手機或平板打開，切換場景、載入故事、監控人數</div>
+        <span class="card-tag">story_host.html</span>
+      </a>
+      <a class="card" href="story_editor.html">
+        <span class="card-icon">✏️</span>
+        <div class="card-name">故事編輯器</div>
+        <div class="card-desc">在瀏覽器裡修改台詞、特效、觸發條件，儲存到伺服器</div>
+        <span class="card-tag">story_editor.html</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Story presets -->
+  <div class="product-section">
+    <div class="product-section-title">內建故事</div>
+    <div class="card-grid">
+      <div class="card">
+        <span class="card-icon">🐟</span>
+        <div class="card-name">五餅二魚</div>
+        <div class="card-desc">教會 · 6 章 · 游標停留觸發</div>
+        <span class="card-tag">預設啟動</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🔥</span>
+        <div class="card-name">亞伯拉罕獻以撒</div>
+        <div class="card-desc">教會 · 6 章 · 人數觸發</div>
+        <span class="card-tag">--preset abraham</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🏃</span>
+        <div class="card-name">浪子回頭</div>
+        <div class="card-desc">教會 · 6 章 · 區域分布觸發</div>
+        <span class="card-tag">--preset prodigal</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">⚡</span>
+        <div class="card-name">保羅遇到大光</div>
+        <div class="card-desc">教會 · 6 章 · 自動推進</div>
+        <span class="card-tag">--preset paul</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🌊</span>
+        <div class="card-name">走在海面上</div>
+        <div class="card-desc">教會 · 6 章 · 四區全員</div>
+        <span class="card-tag">--preset walk</span>
+      </div>
+      <a class="card rose" href="wedding.html" target="_blank">
+        <span class="card-icon">💒</span>
+        <div class="card-name">婚禮儀式</div>
+        <div class="card-desc">婚禮 · 7 章 · 全場參與見證</div>
+        <span class="card-tag">--preset wedding</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Zone game -->
+  <div class="product-section">
+    <div class="product-section-title">區域互動遊戲（舊版）</div>
+    <div class="card-grid">
+      <a class="card" href="zone_game.html">
+        <span class="card-icon">🎮</span>
+        <div class="card-name">區域大挑戰</div>
+        <div class="card-desc">跑到指定顏色區域得分，適合暖場小遊戲</div>
+        <span class="card-tag">zone_game.html</span>
+      </a>
+      <a class="card" href="host.html">
+        <span class="card-icon">🕹</span>
+        <div class="card-name">遊戲主持人</div>
+        <div class="card-desc">控制倒數、出題、查看分數</div>
+        <span class="card-tag">host.html</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Landing pages -->
+  <div class="product-section">
+    <div class="product-section-title">產品介紹頁</div>
+    <div class="card-grid">
+      <a class="card" href="landing.html" target="_blank">
+        <span class="card-icon">⛪</span>
+        <div class="card-name">教會活動介紹頁</div>
+        <div class="card-desc">營會、主日、福音晚會的行銷頁面</div>
+        <span class="card-tag">landing.html</span>
+      </a>
+      <a class="card rose" href="wedding.html" target="_blank">
+        <span class="card-icon">🌹</span>
+        <div class="card-name">婚禮體驗介紹頁</div>
+        <div class="card-desc">婚禮場地、婚宴主持的行銷頁面</div>
+        <span class="card-tag">wedding.html</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<footer>story_server.py · http://localhost:8768</footer>
+
+<script>
+(()=>{
+  const c=document.getElementById('bg'),ctx=c.getContext('2d'),stars=[];
+  const r=()=>{c.width=innerWidth;c.height=innerHeight};
+  r();addEventListener('resize',r);
+  for(let i=0;i<160;i++) stars.push({
+    x:Math.random(),y:Math.random(),
+    r:.15+Math.random()*.9,
+    a:Math.random(),da:(Math.random()-.5)*.004});
+  (function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    for(const s of stars){
+      s.a+=s.da;if(s.a<=0||s.a>=1)s.da*=-1;
+      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${Math.max(0,Math.min(1,s.a))*0.45})`;ctx.fill();}
+    requestAnimationFrame(draw);
+  })();
+})();
+</script>
+</body>
+</html>

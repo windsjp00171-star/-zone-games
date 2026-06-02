@@ -1,0 +1,91 @@
+[
+  {
+    "id": "call",
+    "chapter": "第一章  ·  呼召",
+    "lines": [
+      "神呼喚亞伯拉罕，",
+      "「你往摩利亞地去，",
+      "將你的兒子，你獨生的兒子以撒……獻上。」"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "count_gte",
+      "value": 1
+    }
+  },
+  {
+    "id": "walk",
+    "chapter": "第二章  ·  同行",
+    "lines": [
+      "父子二人，同行上山。",
+      "以撒問：「火與柴都有了，",
+      "燔祭的羊羔在哪裡？」"
+    ],
+    "bg": "#1a0f0a",
+    "effect": "embers",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "altar",
+    "chapter": "第三章  ·  祭壇",
+    "lines": [
+      "亞伯拉罕說：",
+      "「我兒，神必自己預備。」",
+      "他就築壇，擺柴，捆綁以撒……"
+    ],
+    "bg": "#0a0f00",
+    "effect": "golden_ray",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 11
+    }
+  },
+  {
+    "id": "stop",
+    "chapter": "第四章  ·  停手",
+    "lines": [
+      "使者從天上呼喊：「不可下手！」",
+      "亞伯拉罕舉目，見一隻公羊——",
+      "角扣在稠密的小樹中。"
+    ],
+    "bg": "#1c0800",
+    "effect": "golden_ray",
+    "trigger": {
+      "kind": "spread",
+      "zones": 2
+    }
+  },
+  {
+    "id": "promise",
+    "chapter": "第五章  ·  應許",
+    "lines": [
+      "「因為你做了這事，",
+      "我必賜大福給你，",
+      "你的後裔必多如天上的星……」"
+    ],
+    "bg": "#1a1000",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "close",
+    "chapter": "",
+    "lines": [
+      "神必自己預備。",
+      "在你最難放下的地方，",
+      "祂早已預備好了。"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "none"
+    }
+  }
+]

@@ -1,0 +1,105 @@
+[
+  {
+    "id": "gather",
+    "chapter": "集合  ·  出發吧",
+    "lines": [
+      "這一週，不是普通的一週——",
+      "你來到這裡，是有原因的。",
+      "準備好了嗎？"
+    ],
+    "bg": "#071210",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "count_gte", "value": 4 }
+  },
+  {
+    "id": "challenge",
+    "chapter": "第一關  ·  挑戰自己",
+    "lines": [
+      "舒適圈，是最柔軟的牢籠。",
+      "走出去的那一步，才是真正的開始。",
+      "把手舉起來，讓大家看見你的勇氣！"
+    ],
+    "bg": "#071a10",
+    "bg_image": "",
+    "effect": "embers",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.3, "y": 0.55, "r": 0.09, "label": "我準備好了", "action": "next" },
+      { "x": 0.7, "y": 0.55, "r": 0.09, "label": "我準備好了", "action": "next" }
+    ]
+  },
+  {
+    "id": "team",
+    "chapter": "第二關  ·  你不是一個人",
+    "lines": [
+      "左邊的人是你的戰友，",
+      "右邊的人是你的後盾。",
+      "這一段路，我們一起走。"
+    ],
+    "bg": "#071015",
+    "bg_image": "",
+    "effect": "stars",
+    "trigger": { "kind": "auto", "seconds": 10 }
+  },
+  {
+    "id": "fire",
+    "chapter": "第三關  ·  點燃它",
+    "lines": [
+      "每個人心裡都有一把火——",
+      "有時候，你需要別人來點燃它。",
+      "今晚，讓我們彼此點燃。"
+    ],
+    "bg": "#140a02",
+    "bg_image": "",
+    "effect": "embers",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.5, "y": 0.6, "r": 0.085, "label": "點燃", "action": "next" }
+    ]
+  },
+  {
+    "id": "dream",
+    "chapter": "第四關  ·  你的夢是什麼",
+    "lines": [
+      "閉上眼睛——",
+      "三年後的你，在哪裡？",
+      "那個畫面，值得你今天的努力。"
+    ],
+    "bg": "#0a0718",
+    "bg_image": "",
+    "effect": "golden_bloom",
+    "trigger": { "kind": "auto", "seconds": 12 }
+  },
+  {
+    "id": "commit",
+    "chapter": "第五關  ·  做個決定",
+    "lines": [
+      "不是所有的路都會一帆風順，",
+      "但你可以選擇不放棄。",
+      "今天，做一個決定——"
+    ],
+    "bg": "#0d1208",
+    "bg_image": "",
+    "effect": "golden_ray",
+    "trigger": { "kind": "all_zones" },
+    "targets": [
+      { "x": 0.25, "y": 0.58, "r": 0.085, "label": "我決定了", "action": "next" },
+      { "x": 0.5,  "y": 0.52, "r": 0.085, "label": "我決定了", "action": "next" },
+      { "x": 0.75, "y": 0.58, "r": 0.085, "label": "我決定了", "action": "next" }
+    ]
+  },
+  {
+    "id": "close",
+    "chapter": "尾聲  ·  帶著它回去",
+    "lines": [
+      "營會會結束，",
+      "但這一週燃起的東西——",
+      "要帶回你的學校、你的家、你的世界。"
+    ],
+    "bg": "#071210",
+    "bg_image": "",
+    "effect": "bread_rain",
+    "trigger": { "kind": "auto", "seconds": 15 }
+  }
+]

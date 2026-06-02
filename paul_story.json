@@ -1,0 +1,91 @@
+[
+  {
+    "id": "persecutor",
+    "chapter": "第一章  ·  迫害者",
+    "lines": [
+      "掃羅，仍然向主的門徒口吐威嚇兇殺的話，",
+      "他走在前往大馬士革的路上，",
+      "手持文書，要把基督徒拿回耶路撒冷。"
+    ],
+    "bg": "#1c0800",
+    "effect": "embers",
+    "trigger": {
+      "kind": "count_gte",
+      "value": 1
+    }
+  },
+  {
+    "id": "light",
+    "chapter": "第二章  ·  大光",
+    "lines": [
+      "忽然，從天上發出大光，",
+      "四面照著他。",
+      "比日頭還亮。"
+    ],
+    "bg": "#1a1400",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 8
+    }
+  },
+  {
+    "id": "fall",
+    "chapter": "第三章  ·  倒地",
+    "lines": [
+      "他就仆倒在地，",
+      "聽見有聲音對他說：",
+      "「掃羅！掃羅！你為什麼逼迫我？」"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "voice",
+    "chapter": "第四章  ·  問聲",
+    "lines": [
+      "「主啊，祢是誰？」",
+      "「我就是你所逼迫的耶穌。",
+      "起來，進城去，你所當做的事，必有人告訴你。」"
+    ],
+    "bg": "#0a0f00",
+    "effect": "golden_ray",
+    "trigger": {
+      "kind": "spread",
+      "zones": 2
+    }
+  },
+  {
+    "id": "sight",
+    "chapter": "第五章  ·  重見",
+    "lines": [
+      "亞拿尼亞按手在他身上，",
+      "他眼睛上好像有鱗立刻掉下來，",
+      "他又能看見了。"
+    ],
+    "bg": "#1a1000",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 10
+    }
+  },
+  {
+    "id": "close",
+    "chapter": "",
+    "lines": [
+      "你手中最緊握的對抗，",
+      "有時候，正是祂呼喚你的方式。",
+      ""
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "none"
+    }
+  }
+]
