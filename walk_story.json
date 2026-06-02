@@ -1,0 +1,91 @@
+[
+  {
+    "id": "night-sea",
+    "chapter": "第一章  ·  夜海",
+    "lines": [
+      "門徒在船上，已經在海中央，",
+      "風浪逆著他們，",
+      "夜裡四更天，仍在掙扎。"
+    ],
+    "bg": "#060d1a",
+    "effect": "stars",
+    "trigger": {
+      "kind": "count_gte",
+      "value": 1
+    }
+  },
+  {
+    "id": "apparition",
+    "chapter": "第二章  ·  顯現",
+    "lines": [
+      "他們看見耶穌在海面上走，",
+      "以為是鬼，便喊叫起來。",
+      "「是我，不要怕！」"
+    ],
+    "bg": "#0a0f1a",
+    "effect": "golden_ray",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "step-out",
+    "chapter": "第三章  ·  起行",
+    "lines": [
+      "彼得說：「主，若是祢，請叫我從水面上走到祢那裡去。」",
+      "祂說：「你來吧！」",
+      "彼得就從船上下去，在水面上走。"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 10
+    }
+  },
+  {
+    "id": "sink",
+    "chapter": "第四章  ·  下沉",
+    "lines": [
+      "他見風甚大，就害怕。",
+      "將要沉下去，便喊著說：",
+      "「主啊，救我！」"
+    ],
+    "bg": "#1a0808",
+    "effect": "embers",
+    "trigger": {
+      "kind": "spread",
+      "zones": 2
+    }
+  },
+  {
+    "id": "hand",
+    "chapter": "第五章  ·  伸手",
+    "lines": [
+      "耶穌趕緊伸手拉住他，",
+      "「你這小信的人哪，為什麼疑惑呢？」",
+      "他們上了船，風就住了。"
+    ],
+    "bg": "#1a1000",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 10
+    }
+  },
+  {
+    "id": "close",
+    "chapter": "",
+    "lines": [
+      "在你最快下沉的那一刻，",
+      "祂早已伸出了手。",
+      ""
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "none"
+    }
+  }
+]

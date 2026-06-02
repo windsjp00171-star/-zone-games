@@ -1,10 +1,15 @@
 """
 story_server.py — 沉浸式敘事體驗伺服器
 
-  python story_server.py                     ← 教會模式（相機）
-  python story_server.py --demo              ← 教會模式（無相機測試）
-  python story_server.py --preset wedding    ← 婚禮模式（相機）
-  python story_server.py --preset wedding --demo
+  python story_server.py                      ← 五餅二魚（預設）
+  python story_server.py --demo               ← 無相機測試
+  python story_server.py --preset abraham     ← 亞伯拉罕獻以撒
+  python story_server.py --preset prodigal    ← 浪子回頭
+  python story_server.py --preset paul        ← 保羅遇到大光
+  python story_server.py --preset walk        ← 走在海面上
+  python story_server.py --preset wedding     ← 婚禮模式
+
+  任何 preset 都可加 --demo
 
 瀏覽器：
   大螢幕  →  http://localhost:8768/story.html
@@ -83,8 +88,12 @@ def get_zone(x, y):
 # ══════════════════════════════════════════════════════════════
 
 PRESET_FILES = {
-    'church':  BASE_DIR / 'story.json',
-    'wedding': BASE_DIR / 'wedding_story.json',
+    'church':   BASE_DIR / 'story.json',
+    'wedding':  BASE_DIR / 'wedding_story.json',
+    'abraham':  BASE_DIR / 'abraham_story.json',
+    'prodigal': BASE_DIR / 'prodigal_story.json',
+    'paul':     BASE_DIR / 'paul_story.json',
+    'walk':     BASE_DIR / 'walk_story.json',
 }
 STORY_FILE = BASE_DIR / 'story.json'
 

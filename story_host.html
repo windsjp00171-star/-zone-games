@@ -67,6 +67,27 @@ h1{font-size:17px;color:#f0c060;margin-bottom:16px;letter-spacing:.08em}
 .zname{font-size:11px;color:#777;margin-bottom:3px}
 .zval{font-size:22px;font-weight:700;color:#eee}
 
+/* preset library */
+.preset-panel{
+  background:#1a1a1a;border:1px solid #2a2a2a;
+  border-radius:10px;padding:12px;margin-bottom:16px}
+.preset-hdr{
+  font-size:11px;color:#888;letter-spacing:.06em;
+  text-transform:uppercase;margin-bottom:10px}
+.preset-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+  gap:7px}
+.pbtn{
+  padding:8px 10px;border-radius:8px;font-size:12px;
+  background:#222;border:1px solid #383838;
+  color:#bbb;cursor:pointer;text-align:left;
+  transition:.15s;line-height:1.35}
+.pbtn:hover{background:#2a2a2a;border-color:#555;color:#eee}
+.pbtn.loading{opacity:.5;pointer-events:none}
+.pbtn-icon{font-size:16px;display:block;margin-bottom:3px}
+.pbtn-name{font-weight:700;color:#eee;font-size:12px}
+.pbtn-sub{font-size:10px;color:#666}
+
 /* cursor minimap */
 .cursor-panel{
   background:#1a1a1a;border:1px solid #2a2a2a;
@@ -102,6 +123,43 @@ canvas#cursor-map{
   <button class="btn-reset" onclick="if(confirm('重設到第一章？'))send({cmd:'reset'})">↺ 重設</button>
 </div>
 
+<!-- PRESET LIBRARY -->
+<div class="preset-panel">
+  <div class="preset-hdr">故事庫 — 點擊載入並重設</div>
+  <div class="preset-grid" id="preset-grid">
+    <button class="pbtn" onclick="loadPreset('church')">
+      <span class="pbtn-icon">🐟</span>
+      <span class="pbtn-name">五餅二魚</span>
+      <span class="pbtn-sub">教會 · 6 章</span>
+    </button>
+    <button class="pbtn" onclick="loadPreset('abraham')">
+      <span class="pbtn-icon">🔥</span>
+      <span class="pbtn-name">亞伯拉罕</span>
+      <span class="pbtn-sub">教會 · 6 章</span>
+    </button>
+    <button class="pbtn" onclick="loadPreset('prodigal')">
+      <span class="pbtn-icon">🏃</span>
+      <span class="pbtn-name">浪子回頭</span>
+      <span class="pbtn-sub">教會 · 6 章</span>
+    </button>
+    <button class="pbtn" onclick="loadPreset('paul')">
+      <span class="pbtn-icon">⚡</span>
+      <span class="pbtn-name">保羅大光</span>
+      <span class="pbtn-sub">教會 · 6 章</span>
+    </button>
+    <button class="pbtn" onclick="loadPreset('walk')">
+      <span class="pbtn-icon">🌊</span>
+      <span class="pbtn-name">走在海面</span>
+      <span class="pbtn-sub">教會 · 6 章</span>
+    </button>
+    <button class="pbtn" onclick="loadPreset('wedding')">
+      <span class="pbtn-icon">💒</span>
+      <span class="pbtn-name">婚禮儀式</span>
+      <span class="pbtn-sub">婚禮 · 7 章</span>
+    </button>
+  </div>
+</div>
+
 <div class="scene-list" id="slist"></div>
 
 <div class="zgrid">
@@ -134,6 +192,34 @@ function send(o){ ws.send(JSON.stringify(o)); }
 
 ws.onopen  = () => { document.getElementById('sdot').className='dot on'; document.getElementById('stxt').textContent='已連線'; };
 ws.onclose = () => { document.getElementById('sdot').className='dot off'; document.getElementById('stxt').textContent='已斷線'; };
+
+const PRESET_MAP = {
+  church:   'story.json',
+  abraham:  'abraham_story.json',
+  prodigal: 'prodigal_story.json',
+  paul:     'paul_story.json',
+  walk:     'walk_story.json',
+  wedding:  'wedding_story.json',
+};
+
+async function loadPreset(name) {
+  const file = PRESET_MAP[name];
+  if (!file) return;
+  const btns = document.querySelectorAll('.pbtn');
+  btns.forEach(b => b.classList.add('loading'));
+  try {
+    const r = await fetch(file);
+    if (!r.ok) throw new Error(r.status);
+    const scenes = await r.json();
+    if (confirm(`載入「${name}」並重設故事（${scenes.length} 個場景）？`)) {
+      send({ cmd: 'set_story', scenes });
+    }
+  } catch(e) {
+    alert(`載入失敗：${e.message}`);
+  } finally {
+    btns.forEach(b => b.classList.remove('loading'));
+  }
+}
 
 function trigLabel(t) {
   if(!t) return '手動';

@@ -1,0 +1,91 @@
+[
+  {
+    "id": "leave",
+    "chapter": "第一章  ·  離家",
+    "lines": [
+      "小兒子說：「父親，請把財產分給我。」",
+      "他收拾所有，往遠方去了。",
+      "沒有人知道，這一走，要多久才回。"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "count_gte",
+      "value": 1
+    }
+  },
+  {
+    "id": "waste",
+    "chapter": "第二章  ·  放蕩",
+    "lines": [
+      "燈火，笑聲，揮霍無度。",
+      "直到錢花盡，朋友散盡，",
+      "那地方又遭了大飢荒。"
+    ],
+    "bg": "#1a0d00",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "pig",
+    "chapter": "第三章  ·  豬圈",
+    "lines": [
+      "他去投靠一個人，被打發去餵豬。",
+      "他恨不得拿豬所吃的充飢，",
+      "卻沒有人給他。"
+    ],
+    "bg": "#1c0800",
+    "effect": "embers",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 9
+    }
+  },
+  {
+    "id": "turn",
+    "chapter": "第四章  ·  回頭",
+    "lines": [
+      "他醒悟過來，說：",
+      "「我父親有多少雇工，糧食有餘，",
+      "我卻在這裡餓死。我要起來，回父親那裡去。」"
+    ],
+    "bg": "#0a0f00",
+    "effect": "golden_ray",
+    "trigger": {
+      "kind": "spread",
+      "zones": 2
+    }
+  },
+  {
+    "id": "run",
+    "chapter": "第五章  ·  奔跑",
+    "lines": [
+      "他離家還遠，父親看見了，",
+      "動了慈心，跑去與他相抱親嘴。",
+      "「我這個兒子，死而復活，失而又得。」"
+    ],
+    "bg": "#1a1000",
+    "effect": "golden_bloom",
+    "trigger": {
+      "kind": "auto",
+      "seconds": 10
+    }
+  },
+  {
+    "id": "close",
+    "chapter": "",
+    "lines": [
+      "你還在豬圈裡嗎？",
+      "父親已經在遠處，",
+      "望著你的方向，等你回家。"
+    ],
+    "bg": "#0d0d2b",
+    "effect": "stars",
+    "trigger": {
+      "kind": "none"
+    }
+  }
+]
