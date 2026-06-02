@@ -23,7 +23,10 @@ import mediapipe.tasks as mp_tasks
 import websockets
 from websockets.server import serve as ws_serve
 
-BASE_DIR = pathlib.Path(__file__).parent
+if getattr(sys, 'frozen', False):
+    BASE_DIR = pathlib.Path(sys.executable).parent
+else:
+    BASE_DIR = pathlib.Path(__file__).parent
 
 HAND_MODEL_PATH = "hand_landmarker.task"
 HAND_MODEL_URL  = (

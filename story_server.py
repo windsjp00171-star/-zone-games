@@ -24,7 +24,11 @@ import mediapipe.tasks as mp_tasks
 import websockets
 from websockets.server import serve as ws_serve
 
-BASE_DIR = pathlib.Path(__file__).parent
+# PyInstaller 打包後 __file__ 不可靠，改用 exe 所在目錄
+if getattr(sys, 'frozen', False):
+    BASE_DIR = pathlib.Path(sys.executable).parent
+else:
+    BASE_DIR = pathlib.Path(__file__).parent
 
 def get_local_ip():
     try:
