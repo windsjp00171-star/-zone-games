@@ -94,11 +94,18 @@ cat > "$APP/Contents/Info.plist" << 'PLIST'
   <key>CFBundleDisplayName</key>  <string>故事引擎 StoryEngine</string>
   <key>CFBundleVersion</key>      <string>1.0</string>
   <key>CFBundlePackageType</key>  <string>APPL</string>
+  <key>CFBundleIconFile</key>     <string>AppIcon</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSUIElement</key>          <false/>
 </dict>
 </plist>
 PLIST
+
+# 複製 icon（如果已生成）
+if [ -f "assets/icon.icns" ]; then
+  cp "assets/icon.icns" "$APP_RES/AppIcon.icns"
+  echo "   ✓ App icon 套用完成"
+fi
 
 echo "   ✓ StoryEngine.app 建立完成"
 
