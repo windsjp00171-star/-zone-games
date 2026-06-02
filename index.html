@@ -3,580 +3,206 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>🎮 區域大挑戰</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<title>互動體驗系統</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --a:#FF6B6B;--a2:#ee3e3e;
-  --b:#51CF66;--b2:#2f9e44;
-  --c:#339AF0;--c2:#1971c2;
-  --d:#FCC419;--d2:#e67700;
-}
+*{margin:0;padding:0;box-sizing:border-box}
 body{
-  font-family:'Fredoka One',cursive;
+  background:#0a090f;color:#e8e8f0;
+  font-family:'Segoe UI','PingFang TC','Microsoft YaHei',sans-serif;
   min-height:100vh;display:flex;flex-direction:column;align-items:center;
-  background:radial-gradient(ellipse at top,#16213e,#0a0a1a);
-  overflow:hidden;user-select:none;
-}
+  justify-content:center;padding:32px 20px}
 
-/* ── 星星背景 ─────────────────────────────────────────────── */
-#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
 
-/* ── 共用 ─────────────────────────────────────────────────── */
-.layer{position:relative;z-index:1;width:100%}
+.wrap{position:relative;z-index:1;width:100%;max-width:800px}
 
-/* ── 標題列 ──────────────────────────────────────────────── */
-#header{padding:18px 0 8px;text-align:center}
-#title{font-size:clamp(1.8rem,4.5vw,3rem);color:#fff;
-  text-shadow:3px 3px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
-  letter-spacing:2px}
-#subtitle{font-family:'Nunito',sans-serif;font-weight:800;
-  font-size:clamp(.8rem,1.8vw,.95rem);color:#adb5bd;margin-top:4px}
+.logo{
+  text-align:center;margin-bottom:44px}
+.logo h1{
+  font-size:clamp(20px,3.5vw,30px);font-weight:700;
+  color:#f0c060;letter-spacing:.12em;margin-bottom:8px}
+.logo p{font-size:13px;color:#666;letter-spacing:.06em}
 
-/* ── 畫面切換（state views）─────────────────────────────── */
-.view{display:none;flex:1;width:100%;flex-direction:column;align-items:center;justify-content:center}
-.view.active{display:flex}
+/* product sections */
+.product-section{margin-bottom:36px}
+.product-section-title{
+  font-size:11px;color:#555;letter-spacing:.16em;text-transform:uppercase;
+  margin-bottom:14px;padding-left:2px;
+  border-left:2px solid #333;padding-left:10px}
 
-/* ═══════════════════ LOBBY view ════════════════════════════ */
-#grid{
-  display:grid;grid-template-columns:1fr 1fr;
-  gap:clamp(12px,2vw,20px);
-  padding:0 clamp(10px,2.5vw,28px);
-  width:min(940px,98vw);flex:1;align-content:center
-}
-.zone-card{
-  border-radius:26px;padding:clamp(16px,3vw,34px) 14px;
-  display:flex;flex-direction:column;align-items:center;gap:8px;
-  border:5px solid rgba(0,0,0,.3);
-  box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 28px rgba(0,0,0,.4);
-  min-height:clamp(145px,26vh,240px);
-  animation:float 4s ease-in-out infinite;
-  position:relative;overflow:hidden;
-}
-.zone-card::before{content:'';position:absolute;inset:0;border-radius:22px;
-  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);pointer-events:none}
-#zone-A{background:linear-gradient(145deg,var(--a),var(--a2));animation-delay:0s}
-#zone-B{background:linear-gradient(145deg,var(--b),var(--b2));animation-delay:-.9s}
-#zone-C{background:linear-gradient(145deg,var(--c),var(--c2));animation-delay:-1.8s}
-#zone-D{background:linear-gradient(145deg,var(--d),var(--d2));animation-delay:-2.7s}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-.zone-emoji{font-size:clamp(1.8rem,4.5vw,2.8rem);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3))}
-.zone-letter{font-size:clamp(2rem,5.5vw,3.5rem);color:rgba(255,255,255,.9);
-  text-shadow:3px 3px 0 rgba(0,0,0,.3);line-height:1}
-.zone-count{font-size:clamp(3.5rem,9vw,6.5rem);color:#fff;
-  text-shadow:4px 4px 0 rgba(0,0,0,.4);line-height:1;will-change:transform}
-.zone-count.bump{animation:bump .38s cubic-bezier(.34,1.56,.64,1) both}
-@keyframes bump{0%{transform:scale(1)}50%{transform:scale(1.38)}100%{transform:scale(1)}}
-.zone-card.pop{animation:pop .35s ease-out,float 4s ease-in-out infinite}
-@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.07)}70%{transform:scale(.96)}100%{transform:scale(1)}}
-.zone-tag{font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(.8rem,1.8vw,1rem);color:rgba(255,255,255,.9);
-  background:rgba(0,0,0,.22);padding:3px 14px;border-radius:999px}
+.card-grid{
+  display:grid;gap:12px;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 
-/* ═══════════════════ QUESTION view ════════════════════════ */
-#q-view{padding:0 24px;gap:16px}
+.card{
+  background:#111318;border:1px solid #1e2028;border-radius:14px;
+  padding:20px 18px;text-decoration:none;color:inherit;
+  display:flex;flex-direction:column;gap:8px;
+  transition:.18s;cursor:pointer}
+.card:hover{
+  border-color:#f0c060;background:#14130a;
+  transform:translateY(-2px);
+  box-shadow:0 8px 28px rgba(240,192,96,.12)}
+.card.rose:hover{
+  border-color:#f0a0b8;background:#130e11;
+  box-shadow:0 8px 28px rgba(240,160,184,.12)}
+.card.muted{opacity:.55;cursor:default;pointer-events:none}
+.card-icon{font-size:26px;line-height:1}
+.card-name{
+  font-size:15px;font-weight:700;color:#eee}
+.card-desc{font-size:12px;color:#666;line-height:1.6}
+.card-tag{
+  margin-top:4px;font-size:10px;letter-spacing:.1em;
+  color:#f0c060;border:1px solid rgba(240,192,96,.3);
+  border-radius:999px;padding:2px 9px;align-self:flex-start}
+.card.rose .card-tag{color:#f0a0b8;border-color:rgba(240,160,184,.3)}
 
-#q-text-box{
-  background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.15);
-  border-radius:24px;padding:clamp(18px,3vw,32px);
-  font-size:clamp(1.4rem,3.5vw,2.8rem);color:#fff;text-align:center;
-  max-width:900px;width:100%;
-  text-shadow:2px 2px 0 rgba(0,0,0,.5);line-height:1.35;
-}
+.divider{
+  height:1px;background:#1a1a22;margin:10px 0 30px}
 
-/* 倒數計時 */
-#countdown-wrap{display:flex;align-items:center;gap:14px}
-#countdown-num{font-size:clamp(3rem,7vw,5.5rem);color:#FCC419;
-  text-shadow:3px 3px 0 rgba(0,0,0,.5);min-width:80px;text-align:center}
-#countdown-bar-wrap{flex:1;max-width:400px;height:14px;background:rgba(255,255,255,.15);
-  border-radius:7px;overflow:hidden}
-#countdown-bar{height:100%;background:#FCC419;border-radius:7px;transition:width 1s linear}
-
-/* 選項區域（2×2）*/
-#q-grid{
-  display:grid;grid-template-columns:1fr 1fr;
-  gap:clamp(10px,2vw,16px);width:min(860px,96vw)
-}
-.q-zone{border-radius:20px;padding:clamp(12px,2.5vw,22px) 18px;
-  display:flex;align-items:center;gap:14px;
-  border:4px solid rgba(0,0,0,.25);
-  box-shadow:0 6px 0 rgba(0,0,0,.3);
-  animation:float 4s ease-in-out infinite;
-}
-.qz-A{background:linear-gradient(135deg,var(--a),var(--a2));animation-delay:0s}
-.qz-B{background:linear-gradient(135deg,var(--b),var(--b2));animation-delay:-.5s}
-.qz-C{background:linear-gradient(135deg,var(--c),var(--c2));animation-delay:-1s}
-.qz-D{background:linear-gradient(135deg,var(--d),var(--d2));animation-delay:-1.5s}
-.q-zone-lbl{font-size:clamp(2rem,5vw,3.5rem);color:rgba(255,255,255,.9);
-  text-shadow:3px 3px 0 rgba(0,0,0,.3);flex-shrink:0;line-height:1}
-.q-zone-cnt{font-size:clamp(1rem,2.5vw,1.5rem);color:rgba(255,255,255,.85);
-  background:rgba(0,0,0,.2);padding:4px 12px;border-radius:999px;margin-left:auto}
-.q-option{font-size:clamp(.9rem,2vw,1.3rem);color:#fff;flex:1;
-  text-shadow:1px 1px 0 rgba(0,0,0,.4);line-height:1.25}
-
-/* ═══════════════════ REVEAL view ══════════════════════════ */
-#reveal-view{gap:20px;padding:0 24px}
-#reveal-answer{font-size:clamp(1.5rem,4vw,3rem);color:#fff;text-align:center;
-  text-shadow:3px 3px 0 rgba(0,0,0,.5)}
-#reveal-grid{display:grid;grid-template-columns:1fr 1fr;
-  gap:clamp(10px,2vw,16px);width:min(860px,96vw)}
-.rv-zone{border-radius:20px;padding:20px;text-align:center;
-  border:4px solid rgba(0,0,0,.25);box-shadow:0 6px 0 rgba(0,0,0,.3);transition:.3s}
-.rv-zone.correct{transform:scale(1.06);box-shadow:0 0 0 5px #fff,0 10px 0 rgba(0,0,0,.3);
-  animation:winner-pulse 1s ease-in-out infinite alternate}
-.rv-zone.wrong{opacity:.45;filter:grayscale(.5)}
-@keyframes winner-pulse{0%{box-shadow:0 0 0 5px #fff,0 8px 0 rgba(0,0,0,.3)}
-  100%{box-shadow:0 0 0 10px rgba(255,255,255,.5),0 8px 0 rgba(0,0,0,.3)}}
-.rv-lbl{font-size:clamp(2rem,5vw,3.5rem);color:rgba(255,255,255,.9);
-  text-shadow:3px 3px 0 rgba(0,0,0,.3)}
-.rv-count{font-size:clamp(2.5rem,6vw,4.5rem);color:#fff;
-  text-shadow:4px 4px 0 rgba(0,0,0,.4)}
-.rv-tag{font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(.8rem,1.8vw,1rem);color:rgba(255,255,255,.8)}
-
-/* ═══════════════════ BOARD view ════════════════════════════ */
-#board-view{gap:20px;padding:0 40px}
-#board-title{font-size:clamp(2rem,5vw,3.5rem);color:#fff;
-  text-shadow:3px 3px 0 #000;text-align:center}
-#board-rows{width:min(700px,90vw);display:flex;flex-direction:column;gap:14px}
-.board-row{background:rgba(255,255,255,.08);border-radius:18px;
-  padding:18px 24px;display:flex;align-items:center;gap:16px;
-  border:3px solid rgba(255,255,255,.12)}
-.board-row.rank1{background:rgba(252,196,25,.15);border-color:var(--d);
-  box-shadow:0 0 20px rgba(252,196,25,.3)}
-.br-rank{font-size:2rem;width:44px;text-align:center}
-.br-color{width:22px;height:22px;border-radius:6px;flex-shrink:0}
-.br-name{flex:1;font-size:1.2rem;color:#fff}
-.br-score{font-size:2rem;color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.4)}
-.br-bar-wrap{width:160px;height:12px;background:rgba(255,255,255,.12);border-radius:6px;overflow:hidden}
-.br-bar{height:100%;border-radius:6px;transition:width .6s}
-
-/* ── 狀態列 ──────────────────────────────────────────────── */
-#statusbar{z-index:1;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;
-  padding:8px 20px;margin-bottom:14px;
-  background:rgba(0,0,0,.38);border-radius:999px;
-  font-family:'Nunito',sans-serif;font-weight:800;
-  font-size:clamp(.75rem,1.8vw,.9rem);color:#ced4da}
-#ws-dot{width:11px;height:11px;border-radius:50%;background:#ef4444;transition:.3s;flex-shrink:0}
-#ws-dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
-.sb{background:rgba(255,255,255,.1);padding:3px 12px;border-radius:999px}
-
-/* ── 雙隊模式（2-zone）────────────────────────────────────── */
-#grid-2z{display:none;gap:clamp(14px,3vw,28px);padding:0 clamp(14px,3vw,32px);
-  width:min(940px,98vw);flex:1;align-content:center;grid-template-columns:1fr 1fr}
-.zone-card-2z{border-radius:28px;padding:clamp(20px,4vw,48px) 20px;
-  display:flex;flex-direction:column;align-items:center;gap:10px;
-  border:5px solid rgba(0,0,0,.3);
-  box-shadow:0 10px 0 rgba(0,0,0,.35),0 18px 32px rgba(0,0,0,.4);
-  animation:float 4s ease-in-out infinite;position:relative;overflow:hidden}
-.zone-card-2z::before{content:'';position:absolute;inset:0;border-radius:24px;
-  background:linear-gradient(175deg,rgba(255,255,255,.18) 0%,transparent 55%);pointer-events:none}
-#zone-2L{background:linear-gradient(145deg,var(--a),var(--a2));animation-delay:0s}
-#zone-2R{background:linear-gradient(145deg,var(--b),var(--b2));animation-delay:-.8s}
-.zone-2-name{font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(1.2rem,3vw,2rem);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.3)}
-#q-grid-2z{display:none;grid-template-columns:1fr 1fr;
-  gap:clamp(10px,2vw,16px);width:min(860px,96vw)}
-.q-zone-2z{border-radius:20px;padding:clamp(14px,3vw,28px) 18px;
-  display:flex;flex-direction:column;align-items:center;gap:8px;
-  border:4px solid rgba(0,0,0,.25);box-shadow:0 6px 0 rgba(0,0,0,.3);
-  animation:float 4s ease-in-out infinite}
-.qz2-L{background:linear-gradient(135deg,var(--a),var(--a2))}
-.qz2-R{background:linear-gradient(135deg,var(--b),var(--b2))}
-.q2-team-name{font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(.9rem,2.2vw,1.3rem);color:rgba(255,255,255,.9)}
-.q2-option{font-size:clamp(1rem,2.4vw,1.5rem);color:#fff;text-align:center;
-  text-shadow:1px 1px 0 rgba(0,0,0,.4);line-height:1.3}
-.q2-cnt{font-size:clamp(1.5rem,4vw,2.5rem);color:#fff;
-  text-shadow:3px 3px 0 rgba(0,0,0,.4);font-weight:bold}
-
-/* ── Lobby 操作指引 ──────────────────────────────────────── */
-#lobby-guide{padding:4px 0 18px;width:100%;display:flex;justify-content:center}
-.guide-inner{
-  display:inline-flex;align-items:center;gap:clamp(8px,2vw,18px);
-  background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);
-  border-radius:999px;padding:10px clamp(16px,3vw,34px);
-  font-family:'Nunito',sans-serif;font-weight:800;
-  font-size:clamp(.75rem,1.6vw,.9rem);color:rgba(255,255,255,.72);
-  flex-wrap:wrap;justify-content:center;
-}
-.guide-step{white-space:nowrap}
-.guide-dot{color:rgba(255,255,255,.28);font-size:1.2em;line-height:1}
-
-/* ── 題目序號 ─────────────────────────────────────────────── */
-#q-badge{
-  font-family:'Nunito',sans-serif;font-weight:900;
-  font-size:clamp(.9rem,2.2vw,1.3rem);
-  color:rgba(255,255,255,.45);letter-spacing:2px;margin-bottom:-4px;
-}
-
-/* ── 題目圖片 ─────────────────────────────────────────────── */
-#q-img-wrap{
-  display:none;max-height:28vh;width:min(680px,90vw);
-  border-radius:16px;overflow:hidden;
-  box-shadow:0 8px 24px rgba(0,0,0,.45);flex-shrink:0;
-}
-#q-img{width:100%;max-height:28vh;object-fit:contain;background:rgba(0,0,0,.3)}
-
-/* ── 緊迫脈衝（最後 5 秒）───────────────────────────────── */
-@keyframes urgent-pulse{0%,100%{background:rgba(239,68,68,.0)}50%{background:rgba(239,68,68,.18)}}
-#q-view.urgent{animation:urgent-pulse .65s ease-in-out infinite}
-
-/* ── 彩帶 ─────────────────────────────────────────────────── */
-.confetti{position:fixed;top:-14px;pointer-events:none;z-index:99;border-radius:3px;opacity:0;animation:fall 2.2s ease-in forwards}
-@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(110vh) rotate(720deg)}}
+footer{
+  position:relative;z-index:1;text-align:center;
+  font-size:11px;color:#333;margin-top:8px;letter-spacing:.06em}
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 
-<canvas id="stars"></canvas>
-
-<div id="header" class="layer">
-  <div id="title">🎮 區域大挑戰</div>
-  <div id="subtitle" id="subtitle">Zone Challenge</div>
-</div>
-
-<!-- LOBBY -->
-<div id="lobby-view" class="view layer">
-  <div id="grid">
-    <div class="zone-card" id="zone-A"><div class="zone-emoji">🔴</div><div class="zone-letter">A</div><div class="zone-count" id="cnt-A">0</div><div class="zone-tag">紅區</div></div>
-    <div class="zone-card" id="zone-B"><div class="zone-emoji">🟢</div><div class="zone-letter">B</div><div class="zone-count" id="cnt-B">0</div><div class="zone-tag">綠區</div></div>
-    <div class="zone-card" id="zone-C"><div class="zone-emoji">🔵</div><div class="zone-letter">C</div><div class="zone-count" id="cnt-C">0</div><div class="zone-tag">藍區</div></div>
-    <div class="zone-card" id="zone-D"><div class="zone-emoji">🟡</div><div class="zone-letter">D</div><div class="zone-count" id="cnt-D">0</div><div class="zone-tag">黃區</div></div>
-  </div>
-  <!-- 雙隊模式大廳 -->
-  <div id="grid-2z" style="display:none">
-    <div class="zone-card-2z" id="zone-2L">
-      <div class="zone-emoji">⬅️</div>
-      <div class="zone-2-name" id="cnt-2L-name">左側隊伍</div>
-      <div class="zone-count" id="cnt-2L">0</div>
-    </div>
-    <div class="zone-card-2z" id="zone-2R">
-      <div class="zone-emoji">➡️</div>
-      <div class="zone-2-name" id="cnt-2R-name">右側隊伍</div>
-      <div class="zone-count" id="cnt-2R">0</div>
-    </div>
+<div class="wrap">
+  <div class="logo">
+    <h1>⬡ 互動體驗系統</h1>
+    <p>INTERACTIVE EXPERIENCE PLATFORM</p>
   </div>
 
-  <div id="lobby-guide">
-    <div class="guide-inner">
-      <span class="guide-step">① 走到螢幕上對應顏色的區域站好</span>
-      <span class="guide-dot">·</span>
-      <span class="guide-step">② 主持人出題，倒數計時作答</span>
-      <span class="guide-dot">·</span>
-      <span class="guide-step">③ 時間到！公布正確答案</span>
+  <!-- Story engine tools -->
+  <div class="product-section">
+    <div class="product-section-title">沉浸式敘事引擎</div>
+    <div class="card-grid">
+      <a class="card" href="story.html">
+        <span class="card-icon">🎬</span>
+        <div class="card-name">故事大螢幕</div>
+        <div class="card-desc">投影在現場的主畫面，顯示場景、旁白、粒子特效</div>
+        <span class="card-tag">story.html</span>
+      </a>
+      <a class="card" href="story_host.html">
+        <span class="card-icon">🎛</span>
+        <div class="card-name">主持人控制台</div>
+        <div class="card-desc">手機或平板打開，切換場景、載入故事、監控人數</div>
+        <span class="card-tag">story_host.html</span>
+      </a>
+      <a class="card" href="story_editor.html">
+        <span class="card-icon">✏️</span>
+        <div class="card-name">故事編輯器</div>
+        <div class="card-desc">在瀏覽器裡修改台詞、特效、觸發條件，儲存到伺服器</div>
+        <span class="card-tag">story_editor.html</span>
+      </a>
     </div>
   </div>
-</div>
 
-<!-- QUESTION -->
-<div id="q-view" class="view layer">
-  <div id="q-badge">Q<span id="q-num">1</span> / <span id="q-total">?</span></div>
-  <div id="q-img-wrap"><img id="q-img" src="" alt="" onerror="this.parentElement.style.display='none'"></div>
-  <div id="q-text-box">載入題目中…</div>
-  <div id="countdown-wrap">
-    <div id="countdown-num">—</div>
-    <div id="countdown-bar-wrap"><div id="countdown-bar" style="width:100%"></div></div>
-  </div>
-  <div id="q-grid">
-    <div class="q-zone qz-A" id="qz-A"><div class="q-zone-lbl">A</div><div class="q-option" id="qo-A">—</div><div class="q-zone-cnt" id="qc-A">0</div></div>
-    <div class="q-zone qz-B" id="qz-B"><div class="q-zone-lbl">B</div><div class="q-option" id="qo-B">—</div><div class="q-zone-cnt" id="qc-B">0</div></div>
-    <div class="q-zone qz-C" id="qz-C"><div class="q-zone-lbl">C</div><div class="q-option" id="qo-C">—</div><div class="q-zone-cnt" id="qc-C">0</div></div>
-    <div class="q-zone qz-D" id="qz-D"><div class="q-zone-lbl">D</div><div class="q-option" id="qo-D">—</div><div class="q-zone-cnt" id="qc-D">0</div></div>
-  </div>
-  <!-- 雙隊問題區 -->
-  <div id="q-grid-2z" style="display:none">
-    <div class="q-zone-2z qz2-L">
-      <div class="q2-team-name" id="q2-lname">左側隊伍</div>
-      <div class="q2-option" id="q2-lopt">—</div>
-      <div class="q2-cnt" id="q2-lcnt">0 人</div>
+  <!-- Story presets -->
+  <div class="product-section">
+    <div class="product-section-title">內建故事</div>
+    <div class="card-grid">
+      <div class="card">
+        <span class="card-icon">🐟</span>
+        <div class="card-name">五餅二魚</div>
+        <div class="card-desc">教會 · 6 章 · 游標停留觸發</div>
+        <span class="card-tag">預設啟動</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🔥</span>
+        <div class="card-name">亞伯拉罕獻以撒</div>
+        <div class="card-desc">教會 · 6 章 · 人數觸發</div>
+        <span class="card-tag">--preset abraham</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🏃</span>
+        <div class="card-name">浪子回頭</div>
+        <div class="card-desc">教會 · 6 章 · 區域分布觸發</div>
+        <span class="card-tag">--preset prodigal</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">⚡</span>
+        <div class="card-name">保羅遇到大光</div>
+        <div class="card-desc">教會 · 6 章 · 自動推進</div>
+        <span class="card-tag">--preset paul</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🌊</span>
+        <div class="card-name">走在海面上</div>
+        <div class="card-desc">教會 · 6 章 · 四區全員</div>
+        <span class="card-tag">--preset walk</span>
+      </div>
+      <a class="card rose" href="wedding.html" target="_blank">
+        <span class="card-icon">💒</span>
+        <div class="card-name">婚禮儀式</div>
+        <div class="card-desc">婚禮 · 7 章 · 全場參與見證</div>
+        <span class="card-tag">--preset wedding</span>
+      </a>
     </div>
-    <div class="q-zone-2z qz2-R">
-      <div class="q2-team-name" id="q2-rname">右側隊伍</div>
-      <div class="q2-option" id="q2-ropt">—</div>
-      <div class="q2-cnt" id="q2-rcnt">0 人</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Zone game -->
+  <div class="product-section">
+    <div class="product-section-title">區域互動遊戲（舊版）</div>
+    <div class="card-grid">
+      <a class="card" href="zone_game.html">
+        <span class="card-icon">🎮</span>
+        <div class="card-name">區域大挑戰</div>
+        <div class="card-desc">跑到指定顏色區域得分，適合暖場小遊戲</div>
+        <span class="card-tag">zone_game.html</span>
+      </a>
+      <a class="card" href="host.html">
+        <span class="card-icon">🕹</span>
+        <div class="card-name">遊戲主持人</div>
+        <div class="card-desc">控制倒數、出題、查看分數</div>
+        <span class="card-tag">host.html</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Landing pages -->
+  <div class="product-section">
+    <div class="product-section-title">產品介紹頁</div>
+    <div class="card-grid">
+      <a class="card" href="landing.html" target="_blank">
+        <span class="card-icon">⛪</span>
+        <div class="card-name">教會活動介紹頁</div>
+        <div class="card-desc">營會、主日、福音晚會的行銷頁面</div>
+        <span class="card-tag">landing.html</span>
+      </a>
+      <a class="card rose" href="wedding.html" target="_blank">
+        <span class="card-icon">🌹</span>
+        <div class="card-name">婚禮體驗介紹頁</div>
+        <div class="card-desc">婚禮場地、婚宴主持的行銷頁面</div>
+        <span class="card-tag">wedding.html</span>
+      </a>
     </div>
   </div>
 </div>
 
-<!-- REVEAL -->
-<div id="reveal-view" class="view layer">
-  <div id="reveal-answer">正確答案：<span id="reveal-ans-label">—</span></div>
-  <div id="reveal-grid">
-    <div class="rv-zone qz-A" id="rv-A"><div class="rv-lbl">A</div><div class="rv-count" id="rvc-A">0</div><div class="rv-tag">紅區</div></div>
-    <div class="rv-zone qz-B" id="rv-B"><div class="rv-lbl">B</div><div class="rv-count" id="rvc-B">0</div><div class="rv-tag">綠區</div></div>
-    <div class="rv-zone qz-C" id="rv-C"><div class="rv-lbl">C</div><div class="rv-count" id="rvc-C">0</div><div class="rv-tag">藍區</div></div>
-    <div class="rv-zone qz-D" id="rv-D"><div class="rv-lbl">D</div><div class="rv-count" id="rvc-D">0</div><div class="rv-tag">黃區</div></div>
-  </div>
-</div>
-
-<!-- BOARD -->
-<div id="board-view" class="view layer">
-  <div id="board-title">🏆 最終積分榜</div>
-  <div id="board-rows"></div>
-</div>
-
-<div id="statusbar" class="layer">
-  <div id="ws-dot"></div>
-  <span id="ws-label">連接中…</span>
-  <span class="sb" id="sb-q"></span>
-  <span class="sb" id="sb-total">0 人</span>
-  <span class="sb" id="sb-fps"></span>
-  <span class="sb" id="sb-mode"></span>
-</div>
+<footer>story_server.py · http://localhost:8768</footer>
 
 <script>
-/* ── 音效（Web Audio API）────────────────────────────────── */
-const _ac = new (window.AudioContext || window.webkitAudioContext)();
-// 解除瀏覽器自動暫停：任意互動後恢復
-document.addEventListener('click', ()=>_ac.resume(), {once:true});
-document.addEventListener('keydown', ()=>_ac.resume(), {once:true});
-
-function _beep(freq, dur, type='sine', vol=0.3, delay=0){
-  _ac.resume();
-  const o=_ac.createOscillator(), g=_ac.createGain();
-  o.connect(g); g.connect(_ac.destination);
-  o.type=type; o.frequency.value=freq;
-  const t=_ac.currentTime+delay;
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
-  o.start(t); o.stop(t+dur+0.01);
-}
-function sfxTick(urgent){ _beep(urgent?960:540, 0.07, 'sine', urgent?0.55:0.28); }
-function sfxReveal(){
-  // 上升琶音 + 小鑼聲
-  [[523,.18],[659,.18],[784,.18],[1047,.35]].forEach(([f,d],i)=>_beep(f,d,'sine',.5,i*.13));
-  _beep(2200,.08,'triangle',.18,.52);
-}
-function sfxBoard(){
-  // 勝利小號
-  const seq=[[523,.12],[523,.12],[523,.12],[659,.22],[523,.18],[659,.14],[784,.35]];
-  let t=0; seq.forEach(([f,d])=>{_beep(f,d,'triangle',.6,t);t+=d+0.03;});
-}
-
-let _prevCd=0;
-
-/* ── 星星 ────────────────────────────────────────────────── */
 (()=>{
-  const c=document.getElementById('stars'),ctx=c.getContext('2d'),stars=[];
-  const resize=()=>{c.width=innerWidth;c.height=innerHeight};resize();addEventListener('resize',resize);
-  for(let i=0;i<180;i++) stars.push({x:Math.random(),y:Math.random(),r:.3+Math.random()*1.4,a:Math.random()*Math.PI*2,s:.004+Math.random()*.012});
-  (function draw(){ctx.clearRect(0,0,c.width,c.height);stars.forEach(s=>{s.a+=s.s;const t=(Math.sin(s.a)+1)/2;ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${.2+t*.6})`;ctx.fill()});requestAnimationFrame(draw)})();
+  const c=document.getElementById('bg'),ctx=c.getContext('2d'),stars=[];
+  const r=()=>{c.width=innerWidth;c.height=innerHeight};
+  r();addEventListener('resize',r);
+  for(let i=0;i<160;i++) stars.push({
+    x:Math.random(),y:Math.random(),
+    r:.15+Math.random()*.9,
+    a:Math.random(),da:(Math.random()-.5)*.004});
+  (function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    for(const s of stars){
+      s.a+=s.da;if(s.a<=0||s.a>=1)s.da*=-1;
+      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${Math.max(0,Math.min(1,s.a))*0.45})`;ctx.fill();}
+    requestAnimationFrame(draw);
+  })();
 })();
-
-/* ── 彩帶 ────────────────────────────────────────────────── */
-const CC=['#FF6B6B','#51CF66','#339AF0','#FCC419','#f06292','#a78bfa'];
-function burst(n){for(let i=0;i<n;i++){const e=document.createElement('div');e.className='confetti';e.style.cssText=`left:${10+Math.random()*80}%;background:${CC[Math.random()*CC.length|0]};animation-duration:${1.4+Math.random()*.9}s;animation-delay:${Math.random()*.35}s;width:${8+Math.random()*10}px;height:${14+Math.random()*18}px`;document.body.appendChild(e);e.addEventListener('animationend',()=>e.remove())}}
-
-/* ── 狀態 ────────────────────────────────────────────────── */
-let prev={A:0,B:0,C:0,D:0}, curState='', qTimeLimit=20;
-let ZONE_N={A:'紅區',B:'綠區',C:'藍區',D:'黃區'};
-const ZONE_C={A:'var(--a)',B:'var(--b)',C:'var(--c)',D:'var(--d)'};
-
-function applyConfigDisplay(cfg){
-  if(!cfg) return;
-  if(cfg.event_title)
-    document.getElementById('title').textContent = '🎮 ' + cfg.event_title;
-  const zn = cfg.zone_names || {};
-  Object.assign(ZONE_N, zn);
-  ZONE_N._left  = cfg.left_name  || '左側隊伍';
-  ZONE_N._right = cfg.right_name || '右側隊伍';
-  // 大廳區域標籤
-  for(const z of ['A','B','C','D']){
-    const tag = document.querySelector(`#zone-${z} .zone-tag`);
-    if(tag) tag.textContent = ZONE_N[z];
-  }
-  // 揭曉區域標籤
-  for(const z of ['A','B','C','D']){
-    const tag = document.querySelector(`#rv-${z} .rv-tag`);
-    if(tag) tag.textContent = ZONE_N[z];
-  }
-  // 背景圖片
-  document.body.style.backgroundImage = cfg.bg_image ? `url('${cfg.bg_image}')` : '';
-  document.body.style.backgroundSize     = 'cover';
-  document.body.style.backgroundPosition = 'center';
-  // 切換 2zone / 4zone 顯示
-  const is2 = cfg.mode === '2zone';
-  document.getElementById('grid').style.display    = is2 ? 'none' : '';
-  document.getElementById('grid-2z').style.display = is2 ? ''     : 'none';
-  document.getElementById('q-grid').style.display    = is2 ? 'none' : '';
-  document.getElementById('q-grid-2z').style.display = is2 ? ''     : 'none';
-}
-
-function showView(name){
-  ['lobby','q','reveal','board'].forEach(v=>{
-    document.getElementById(v+'-view').classList.toggle('active', v===name);
-  });
-}
-
-function renderLobby(s){
-  const counts=s.counts||{};
-  const is2=(s.config||{}).mode==='2zone';
-  if(is2){
-    const tc=s.team_counts||{};
-    document.getElementById('cnt-2L-name').textContent=ZONE_N._left||'左側隊伍';
-    document.getElementById('cnt-2R-name').textContent=ZONE_N._right||'右側隊伍';
-    document.getElementById('cnt-2L').textContent=tc.left||0;
-    document.getElementById('cnt-2R').textContent=tc.right||0;
-    return;
-  }
-  for(const z of ['A','B','C','D']){
-    const n=counts[z]||0, old=prev[z];
-    prev[z]=n;
-    const el=document.getElementById('cnt-'+z);
-    el.textContent=n;
-    if(n!==old){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');el.addEventListener('animationend',()=>el.classList.remove('bump'),{once:true})}
-    if(n>0&&old===0){const c=document.getElementById('zone-'+z);c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');burst(12);c.addEventListener('animationend',()=>c.classList.remove('pop'),{once:true})}
-  }
-}
-
-function renderQuestion(s){
-  const q=s.question||{}, opts=q.options||{}, counts=s.counts||{};
-  document.getElementById('q-num').textContent=(s.q_idx??0)+1;
-  document.getElementById('q-total').textContent=s.total_q||'?';
-  document.getElementById('q-text-box').textContent=q.text||'—';
-  // 圖片
-  const imgWrap=document.getElementById('q-img-wrap'), imgEl=document.getElementById('q-img');
-  if(q.image){ imgEl.src=q.image; imgWrap.style.display='block'; }
-  else        { imgWrap.style.display='none'; imgEl.src=''; }
-  // 雙隊模式選項
-  const is2=(s.config||{}).mode==='2zone', tc=s.team_counts||{};
-  if(is2){
-    const opts=q.options||{};
-    document.getElementById('q2-lname').textContent=ZONE_N._left||'左側隊伍';
-    document.getElementById('q2-rname').textContent=ZONE_N._right||'右側隊伍';
-    document.getElementById('q2-lopt').textContent=opts.A||'—';
-    document.getElementById('q2-ropt').textContent=opts.B||'—';
-    document.getElementById('q2-lcnt').textContent=`${tc.left||0} 人`;
-    document.getElementById('q2-rcnt').textContent=`${tc.right||0} 人`;
-  }
-  for(const z of ['A','B','C','D']){
-    document.getElementById('qo-'+z).textContent=opts[z]||'—';
-    document.getElementById('qc-'+z).textContent=`${counts[z]||0} 人`;
-  }
-  const t=s.countdown??0, lim=q.time||20;
-  const urgent=t<=5&&t>0;
-  document.getElementById('q-view').classList.toggle('urgent', urgent);
-  document.getElementById('countdown-num').textContent=t;
-  document.getElementById('countdown-num').style.color=urgent?'#ef4444':'#FCC419';
-  document.getElementById('countdown-bar').style.width=`${Math.max(0,t/lim*100)}%`;
-  document.getElementById('countdown-bar').style.background=urgent?'#ef4444':'#FCC419';
-}
-
-function renderReveal(s){
-  const ri=s.round_info||{}, ans=ri.answer||'', counts=ri.counts||{};
-  const is2=(s.config||{}).mode==='2zone';
-  if(is2){
-    const leftWin=ans==='A'||ans==='C';
-    document.getElementById('reveal-ans-label').textContent=
-      leftWin?(ZONE_N._left||'左側隊伍'):(ZONE_N._right||'右側隊伍');
-    const left=(counts.A||0)+(counts.C||0), right=(counts.B||0)+(counts.D||0);
-    document.getElementById('rvc-A').textContent=left;
-    document.getElementById('rvc-B').textContent=right;
-    document.getElementById('rvc-C').textContent='';
-    document.getElementById('rvc-D').textContent='';
-    document.querySelector('#rv-A .rv-tag').textContent=ZONE_N._left||'左側';
-    document.querySelector('#rv-B .rv-tag').textContent=ZONE_N._right||'右側';
-    document.getElementById('rv-A').className='rv-zone qz-A'+(leftWin?' correct':' wrong');
-    document.getElementById('rv-B').className='rv-zone qz-B'+(leftWin?' wrong':' correct');
-    document.getElementById('rv-C').style.display='none';
-    document.getElementById('rv-D').style.display='none';
-  } else {
-    document.getElementById('reveal-ans-label').textContent=ans?`${ans} ${ZONE_N[ans]}`:'—';
-    for(const z of ['A','B','C','D']){
-      document.getElementById('rv-'+z).style.display='';
-      document.getElementById('rvc-'+z).textContent=counts[z]??'0';
-      document.getElementById('rv-'+z).className='rv-zone qz-'+z+(z===ans?' correct':' wrong');
-    }
-  }
-  if(ans) burst(35);
-}
-
-function renderBoard(s){
-  const is2=(s.config||{}).mode==='2zone';
-  const medals=['🥇','🥈','🥉','4️⃣'];
-  let rows;
-  if(is2){
-    const ts=s.team_scores||{};
-    const pairs=[['left',ZONE_N._left||'左側',ZONE_C['A'],ts.left||0],
-                 ['right',ZONE_N._right||'右側',ZONE_C['B'],ts.right||0]];
-    pairs.sort((a,b)=>b[3]-a[3]);
-    const maxSc=Math.max(1,...pairs.map(p=>p[3]));
-    document.getElementById('board-rows').innerHTML=pairs.map(([,name,col,sc],i)=>`
-      <div class="board-row${i===0?' rank1':''}">
-        <div class="br-rank">${medals[i]}</div>
-        <div class="br-color" style="background:${col}"></div>
-        <div class="br-name">${name}</div>
-        <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${col}"></div></div>
-        <div class="br-score">${sc}</div>
-      </div>`).join('');
-  } else {
-    const scores=s.scores||{};
-    rows=[...['A','B','C','D']].sort((a,b)=>(scores[b]||0)-(scores[a]||0));
-    const maxSc=Math.max(1,...Object.values(scores));
-    document.getElementById('board-rows').innerHTML=rows.map((z,i)=>{
-      const sc=scores[z]||0;
-      return `<div class="board-row${i===0?' rank1':''}">
-        <div class="br-rank">${medals[i]}</div>
-        <div class="br-color" style="background:${ZONE_C[z]}"></div>
-        <div class="br-name">${z} ${ZONE_N[z]}</div>
-        <div class="br-bar-wrap"><div class="br-bar" style="width:${sc/maxSc*100}%;background:${ZONE_C[z]}"></div></div>
-        <div class="br-score">${sc}</div>
-      </div>`;
-    }).join('');
-  }
-  burst(50);
-}
-
-function render(s){
-  const st=s.state||'lobby';
-
-  // 活動客製化
-  if(s.config) applyConfigDisplay(s.config);
-
-  // 標題副標
-  const subs={lobby:'站到你的區域！',question:`第 ${(s.q_idx??0)+1} 題 / 共 ${s.total_q||0} 題`,reveal:'答案揭曉！',board:'遊戲結束 🎉'};
-  document.getElementById('subtitle').textContent=subs[st]||'';
-
-  if(st!==curState){
-    const prev=curState; curState=st;
-    showView({'lobby':'lobby','question':'q','reveal':'reveal','board':'board'}[st]||'lobby');
-    document.getElementById('q-view').classList.remove('urgent');
-    if(st==='reveal') sfxReveal();
-    else if(st==='board') sfxBoard();
-  }
-
-  if(st==='question'){
-    const cd=s.countdown??0;
-    if(cd>0 && cd!==_prevCd) sfxTick(cd<=5);
-    _prevCd=cd;
-  }
-
-  if(st==='lobby')   renderLobby(s);
-  if(st==='question') renderQuestion(s);
-  if(st==='reveal')   renderReveal(s);
-  if(st==='board')    renderBoard(s);
-
-  // 狀態列
-  const total=Object.values(s.counts||{}).reduce((a,b)=>a+b,0);
-  document.getElementById('sb-q').textContent   = s.total_q>0?`Q${(s.q_idx??-1)+1}/${s.total_q}`:'';
-  document.getElementById('sb-total').textContent=`👥 ${total} 人`;
-  document.getElementById('sb-fps').textContent  = s.fps?`⚡${s.fps}fps`:'';
-  document.getElementById('sb-mode').textContent = s.mode==='demo'?'🎬 DEMO':s.mode==='live'?'📷 LIVE':'';
-}
-
-/* ── WebSocket ───────────────────────────────────────────── */
-function connect(){
-  const host=location.hostname||'localhost';
-  const ws=new WebSocket(`ws://${host}:8765`);
-  ws.onopen=()=>{document.getElementById('ws-dot').className='on';document.getElementById('ws-label').textContent='已連接 ✓'};
-  ws.onmessage=e=>render(JSON.parse(e.data));
-  ws.onclose=()=>{document.getElementById('ws-dot').className='';document.getElementById('ws-label').textContent='斷線，重連中…';setTimeout(connect,3000)};
-  ws.onerror=()=>ws.close();
-}
-connect();
-showView('lobby');
 </script>
 </body>
 </html>

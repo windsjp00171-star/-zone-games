@@ -156,6 +156,33 @@ input[type=range].slider{
   width:100%;accent-color:#f0c060;cursor:pointer;
   height:4px;margin-top:6px}
 .slider-val{font-size:11px;color:#888;margin-left:4px}
+/* ── 故事庫 modal ── */
+#library-modal{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(3px);
+  align-items:center;justify-content:center}
+#library-modal.open{display:flex}
+.library-box{
+  background:#181818;border:1px solid #333;border-radius:16px;
+  padding:24px;width:min(560px,92vw);max-height:80vh;overflow-y:auto}
+.library-box h2{
+  font-size:16px;color:#f0c060;margin-bottom:4px}
+.library-box p{font-size:12px;color:#666;margin-bottom:18px}
+.lib-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:10px;margin-bottom:20px}
+.lib-card{
+  background:#111;border:1px solid #2a2a2a;border-radius:10px;
+  padding:14px 12px;cursor:pointer;transition:.15s;text-align:left}
+.lib-card:hover{border-color:#f0c060;background:#1a1600}
+.lib-card-icon{font-size:22px;margin-bottom:8px;display:block}
+.lib-card-name{font-size:13px;font-weight:700;color:#eee;margin-bottom:2px}
+.lib-card-sub{font-size:11px;color:#666}
+.library-close{
+  width:100%;padding:10px;border-radius:8px;
+  background:#222;border:1px solid #333;color:#888;
+  cursor:pointer;font-size:13px}
+.library-close:hover{background:#2a2a2a;color:#ccc}
 </style>
 </head>
 <body>
@@ -167,6 +194,7 @@ input[type=range].slider{
   <span id="conn-txt">連線中…</span>
   <div class="tb-sep"></div>
   <span class="dirty-flag" id="dirty-flag">●</span>
+  <button class="tb-btn" onclick="openLibrary()">📚 故事庫</button>
   <button class="tb-btn" onclick="document.getElementById('file-input').click()">📂 匯入 JSON</button>
   <input type="file" id="file-input" accept=".json,application/json" onchange="importJSON(event)">
   <button class="tb-btn" onclick="exportJSON()">💾 匯出 JSON</button>
@@ -755,6 +783,64 @@ function escHtml(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
           .replace(/"/g,'&quot;');
 }
+
+// ── 故事庫 ──────────────────────────────────────────────────
+const PRESETS = [
+  { key:'church',   icon:'🐟', name:'五餅二魚',    sub:'教會 · 6 章', file:'story.json' },
+  { key:'abraham',  icon:'🔥', name:'亞伯拉罕獻以撒', sub:'教會 · 6 章', file:'abraham_story.json' },
+  { key:'prodigal', icon:'🏃', name:'浪子回頭',    sub:'教會 · 6 章', file:'prodigal_story.json' },
+  { key:'paul',     icon:'⚡', name:'保羅遇到大光', sub:'教會 · 6 章', file:'paul_story.json' },
+  { key:'walk',     icon:'🌊', name:'走在海面上',   sub:'教會 · 6 章', file:'walk_story.json' },
+  { key:'wedding',  icon:'💒', name:'婚禮儀式',    sub:'婚禮 · 7 章', file:'wedding_story.json' },
+];
+
+function openLibrary() {
+  document.getElementById('library-modal').classList.add('open');
+}
+function closeLibrary() {
+  document.getElementById('library-modal').classList.remove('open');
+}
+async function loadLibraryPreset(file, name) {
+  if (!confirm(`載入「${name}」並取代目前故事？\n（未儲存的修改會遺失）`)) return;
+  try {
+    const r = await fetch(file);
+    if (!r.ok) throw new Error(r.status);
+    scenes = await r.json();
+    curIdx = 0;
+    dirty = false;
+    document.getElementById('dirty-flag').classList.remove('show');
+    renderSidebar();
+    selectScene(0);
+    closeLibrary();
+  } catch(e) {
+    alert(`載入失敗：${e.message}`);
+  }
+}
 </script>
+
+<!-- 故事庫 Modal -->
+<div id="library-modal" onclick="if(event.target===this)closeLibrary()">
+  <div class="library-box">
+    <h2>📚 故事庫</h2>
+    <p>選擇一套故事載入編輯器（不會立即儲存到伺服器）</p>
+    <div class="lib-grid" id="lib-grid"></div>
+    <button class="library-close" onclick="closeLibrary()">取消</button>
+  </div>
+</div>
+<script>
+(()=>{
+  const grid = document.getElementById('lib-grid');
+  PRESETS.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'lib-card';
+    d.onclick = () => loadLibraryPreset(p.file, p.name);
+    d.innerHTML = `<span class="lib-card-icon">${p.icon}</span>
+      <div class="lib-card-name">${p.name}</div>
+      <div class="lib-card-sub">${p.sub}</div>`;
+    grid.appendChild(d);
+  });
+})();
+</script>
+
 </body>
 </html>

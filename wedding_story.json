@@ -7,7 +7,7 @@
       "今天，你們都是這段愛情的見證者。",
       "請找到你的位置，故事即將開始。"
     ],
-    "bg": "#08050c",
+    "bg": "#120810",
     "bg_image": "",
     "effect": "stars",
     "trigger": { "kind": "count_gte", "value": 5 }
@@ -20,7 +20,7 @@
       "所有人，請轉身。",
       "她，來了。"
     ],
-    "bg": "#100810",
+    "bg": "#1a0814",
     "bg_image": "",
     "effect": "petal_rain",
     "trigger": { "kind": "auto", "seconds": 10 }
@@ -33,7 +33,7 @@
       "健康疾病，不論任何境況——",
       "「我願意。」"
     ],
-    "bg": "#0c0a04",
+    "bg": "#150c04",
     "bg_image": "",
     "effect": "golden_ray",
     "trigger": { "kind": "all_zones" },
@@ -49,7 +49,7 @@
       "我將我的心交給你，",
       "直到永遠。"
     ],
-    "bg": "#0e0a08",
+    "bg": "#160a06",
     "bg_image": "",
     "effect": "embers",
     "trigger": { "kind": "auto", "seconds": 11 },
@@ -65,7 +65,7 @@
       "讓全世界都看見。",
       ""
     ],
-    "bg": "#0a0610",
+    "bg": "#120810",
     "bg_image": "",
     "effect": "golden_bloom",
     "trigger": { "kind": "spread", "zones": 2 }
@@ -78,7 +78,7 @@
       "成為彼此最溫柔的庇護，",
       "願每一天都值得被記住。"
     ],
-    "bg": "#080c10",
+    "bg": "#0e0a14",
     "bg_image": "",
     "effect": "petal_rain",
     "trigger": { "kind": "auto", "seconds": 12 }
@@ -91,7 +91,7 @@
       "帶著祝福，帶著喜樂——",
       ""
     ],
-    "bg": "#08050c",
+    "bg": "#120810",
     "bg_image": "",
     "effect": "stars",
     "trigger": { "kind": "none" }

@@ -5,11 +5,11 @@ zone_server.py — 區域體感遊戲伺服器
   python zone_server.py --demo    ← 無相機測試
 
 瀏覽器（同一台電腦）：
-  大螢幕  →  http://localhost:8766/index.html
+  大螢幕  →  http://localhost:8766/zone_game.html
   主持人  →  http://localhost:8766/host.html
 
 區域網路（其他設備）：
-  把 localhost 換成本機 IP，如 http://192.168.1.5:8766/index.html
+  把 localhost 換成本機 IP，如 http://192.168.1.5:8766/zone_game.html
 """
 
 import sys, os, math, time, threading, asyncio, json, urllib.request
@@ -397,7 +397,7 @@ async def main_async(demo: bool):
 
     ip = get_local_ip()
     print("─" * 56)
-    print(f"  大螢幕  →  http://{ip}:8766/index.html")
+    print(f"  大螢幕  →  http://{ip}:8766/zone_game.html")
     print(f"  主持人  →  http://{ip}:8766/host.html")
     print(f"  （同 WiFi 的平板也可用上方網址）")
     print("  Ctrl+C 停止")
