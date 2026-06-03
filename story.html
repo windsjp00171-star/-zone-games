@@ -846,16 +846,19 @@ function showBar() {
 window.addEventListener('mousemove', showBar);
 showBar();
 
-audioBtn.onclick = () => {
-  Ambient.init();
-  const muted = !Ambient.muted;
-  Ambient.setMute(muted);
-  BGM.setMute(muted);
-  audioBtn.textContent = muted ? '🔇' : '🔊';
-  if (!muted && currentSceneId) {
-    // 重播當前場景音效
-    const eff = document.getElementById('scene-bg').dataset.effect || '';
-    Ambient.play(eff);
+audioBtn.onclick = e => {
+  e.stopPropagation();          // 不讓 document click 同時跑
+  if (!_audioUnlocked) {
+    _doUnlockAudio();           // 第一次：解鎖並播放
+  } else {
+    const muted = !Ambient.muted;
+    Ambient.setMute(muted);
+    BGM.setMute(muted);
+    audioBtn.textContent = muted ? '🔇' : '🔊';
+    if (!muted) {
+      const eff = document.getElementById('scene-bg')?.dataset.effect || '';
+      if (eff) Ambient.play(eff);
+    }
   }
 };
 
@@ -872,9 +875,6 @@ document.addEventListener('fullscreenchange', () => {
   fsBtn.textContent = document.fullscreenElement ? '⊠' : '⛶';
 });
 
-// 在 _loadScene 時記錄當前 effect 供音效恢復使用
-const _origLoadScene = _loadScene;
-
 const unlockEl = document.getElementById('audio-unlock');
 let _audioUnlocked = false;
 function _doUnlockAudio() {
@@ -889,9 +889,6 @@ function _doUnlockAudio() {
   if (eff) Ambient.play(eff);
 }
 document.addEventListener('click', _doUnlockAudio);
-// 音效按鈕也可以解鎖
-const _origAudioOnclick = audioBtn.onclick;
-audioBtn.onclick = e => { _doUnlockAudio(); if (_origAudioOnclick) _origAudioOnclick.call(audioBtn, e); };
 
 // 攝影機預覽
 const camPrev   = document.getElementById('cam-preview');
