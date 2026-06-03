@@ -5,6 +5,11 @@ echo  故事引擎 -- Windows 打包腳本
 echo ================================================
 echo.
 
+echo [0/5] 清除舊版打包檔案...
+if exist build rmdir /s /q build
+if exist dist  rmdir /s /q dist
+echo.
+
 echo [1/5] 安裝 Python 依賴...
 pip install -r requirements.txt
 pip install pyinstaller
