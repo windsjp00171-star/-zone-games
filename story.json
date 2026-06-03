@@ -11,7 +11,7 @@
     "bg_image": "",
     "effect": "stars",
     "trigger": { "kind": "count_gte", "value": 1 },
-    "hint": "走到攝影機前，讓系統感應你"
+    "hint": "走到攝影機前，讓系統感應你的存在"
   },
   {
     "id": "need",
@@ -38,11 +38,11 @@
     "bg": "#100e08",
     "bg_image": "",
     "effect": "embers",
-    "trigger": { "kind": "none" },
+    "trigger": { "kind": "auto", "seconds": 14 },
     "targets": [
       { "x": 0.5, "y": 0.62, "r": 0.085, "label": "願意給出", "action": "next" }
     ],
-    "hint": "伸出手，停在發光圓圈上"
+    "hint": "伸出手，停在發光圓圈上——或等候片刻"
   },
   {
     "id": "blessing",
@@ -69,12 +69,12 @@
     "bg": "#0e1008",
     "bg_image": "",
     "effect": "bread_rain",
-    "trigger": { "kind": "none" },
+    "trigger": { "kind": "auto", "seconds": 16 },
     "targets": [
       { "x": 0.28, "y": 0.58, "r": 0.08, "label": "領受", "action": "next" },
       { "x": 0.72, "y": 0.58, "r": 0.08, "label": "領受", "action": "next" }
     ],
-    "hint": "伸出手，停在任一光圈上領受"
+    "hint": "伸出手，停在任一光圈上領受——或等候片刻"
   },
   {
     "id": "close",

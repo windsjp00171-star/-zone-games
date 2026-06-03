@@ -239,13 +239,14 @@ class StoryEngine:
         if self._auto_task:
             self._auto_task.cancel()
             self._auto_task = None
-        if self.scene_idx < len(STORY) - 1:
-            self.scene_idx += 1
-            await broadcast(json.dumps(self.snapshot()))
-            t = STORY[self.scene_idx].get('trigger', {})
-            if t.get('kind') == 'auto':
-                self._auto_task = asyncio.get_event_loop().create_task(
-                    self._auto_advance(t['seconds'], broadcast))
+        # 最後一幕結束 → 循環回第一幕
+        self.scene_idx = (self.scene_idx + 1) % len(STORY)
+        self.people_pos = []
+        await broadcast(json.dumps(self.snapshot()))
+        t = STORY[self.scene_idx].get('trigger', {})
+        if t.get('kind') == 'auto':
+            self._auto_task = asyncio.get_event_loop().create_task(
+                self._auto_advance(t['seconds'], broadcast))
         self._advancing = False
 
     async def _auto_advance(self, seconds: float, broadcast):
