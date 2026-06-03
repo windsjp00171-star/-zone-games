@@ -110,12 +110,29 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 @keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
 #audio-unlock.gone{display:none}
 #scene-hint{
-  position:fixed;bottom:7vh;left:50%;transform:translateX(-50%);
-  font-size:clamp(12px,1.4vw,16px);letter-spacing:.22em;
-  color:rgba(255,255,255,.38);font-family:'Noto Serif TC',Georgia,serif;
-  white-space:nowrap;z-index:15;pointer-events:none;
+  position:fixed;bottom:14vh;left:50%;transform:translateX(-50%);
+  font-size:clamp(13px,1.5vw,17px);letter-spacing:.22em;
+  color:rgba(255,255,255,.65);font-family:'Noto Serif TC',Georgia,serif;
+  white-space:nowrap;z-index:210;pointer-events:none;
+  text-shadow:0 0 20px rgba(255,220,150,.4);
   transition:opacity .8s ease}
 #scene-hint.gone{opacity:0}
+/* 攝影機預覽 */
+#cam-preview{
+  position:fixed;bottom:20px;right:20px;
+  width:160px;height:90px;
+  border-radius:8px;object-fit:cover;
+  transform:scaleX(-1);
+  opacity:0.72;z-index:35;
+  border:1px solid rgba(255,255,255,.18);
+  background:#111;display:block}
+#cam-preview.hidden{display:none}
+#cam-toggle{position:fixed;bottom:24px;right:188px;z-index:36;
+  font-size:11px;color:rgba(255,255,255,.35);cursor:pointer;
+  letter-spacing:.1em;padding:4px 8px;
+  background:rgba(0,0,0,.3);border-radius:4px;
+  border:1px solid rgba(255,255,255,.12);}
+#cam-toggle:hover{color:rgba(255,255,255,.7)}
 #trigger-flash{
   position:fixed;inset:0;z-index:190;
   pointer-events:none;opacity:0;
@@ -147,6 +164,8 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 
 <div id="chapter-title"></div>
 <div id="narration-wrap"><div id="narration-line"></div></div>
+<video id="cam-preview" autoplay muted playsinline></video>
+<div id="cam-toggle" title="顯示/隱藏攝影機預覽">📷</div>
 <div id="people-row"></div>
 <div id="scene-num"></div>
 
@@ -209,7 +228,7 @@ const Ambient = (() => {
   };
 
   function _init() {
-    if (_ctx) return;
+    if (_ctx) { _ctx.resume(); return; }
     _ctx = new (window.AudioContext || window.webkitAudioContext)();
   }
 
@@ -866,6 +885,20 @@ document.addEventListener('click', function _unlock() {
   const eff = document.getElementById('scene-bg')?.dataset.effect || '';
   if (eff) Ambient.play(eff);
 }, { once: true });
+
+// 攝影機預覽
+const camPrev   = document.getElementById('cam-preview');
+const camToggle = document.getElementById('cam-toggle');
+let _camOn = true;
+navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+  .then(stream => { camPrev.srcObject = stream; })
+  .catch(() => { camPrev.classList.add('hidden'); camToggle.style.display='none'; });
+camToggle.addEventListener('click', e => {
+  e.stopPropagation();
+  _camOn = !_camOn;
+  camPrev.classList.toggle('hidden', !_camOn);
+  camToggle.textContent = _camOn ? '📷' : '🚫';
+});
 </script>
 <div id="audio-unlock"><span>點擊畫面以開啟音效</span></div>
 </body>
