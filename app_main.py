@@ -138,11 +138,8 @@ def main():
     threading.Thread(target=run_story, daemon=True).start()
 
     # 3 秒後開啟瀏覽器
-    default_theme = preset or 'church'
     threading.Thread(
-        target=_open_browser_delayed,
-        args=(f'http://{ip}:8768/story.html?theme={default_theme}', 3.0),
-        daemon=True
+        target=_open_browser_delayed, args=(f'http://{ip}:8768/', 3.0), daemon=True
     ).start()
 
     # 主執行緒跑 GUI（若無 tkinter 則 fallback 到 console）
