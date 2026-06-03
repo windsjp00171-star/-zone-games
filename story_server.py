@@ -240,6 +240,7 @@ class StoryEngine:
         await self.advance(broadcast)
 
     async def handle(self, data: dict, broadcast):
+        global STORY
         cmd = data.get('cmd', '')
         if cmd == 'next':
             await self.advance(broadcast)
@@ -267,7 +268,6 @@ class StoryEngine:
                     self._auto_task = asyncio.get_event_loop().create_task(
                         self._auto_advance(t['seconds'], broadcast))
         elif cmd == 'set_story':
-            global STORY
             scenes = data.get('scenes')
             if isinstance(scenes, list) and scenes:
                 STORY = scenes
