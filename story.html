@@ -121,8 +121,7 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 #cam-preview{
   position:fixed;bottom:20px;right:20px;
   width:160px;height:90px;
-  border-radius:8px;object-fit:cover;
-  transform:scaleX(-1);
+  border-radius:8px;
   opacity:0.72;z-index:35;
   border:1px solid rgba(255,255,255,.18);
   background:#111;display:block}
@@ -164,7 +163,7 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 
 <div id="chapter-title"></div>
 <div id="narration-wrap"><div id="narration-line"></div></div>
-<video id="cam-preview" autoplay muted playsinline></video>
+<canvas id="cam-preview" width="320" height="180"></canvas>
 <div id="cam-toggle" title="顯示/隱藏攝影機預覽">📷</div>
 <div id="people-row"></div>
 <div id="scene-num"></div>
@@ -892,11 +891,25 @@ document.addEventListener('click', _doUnlockAudio);
 
 // 攝影機預覽
 const camPrev   = document.getElementById('cam-preview');
+const camCtx    = camPrev.getContext('2d');
 const camToggle = document.getElementById('cam-toggle');
 let _camOn = true;
-navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-  .then(stream => { camPrev.srcObject = stream; })
-  .catch(() => { camPrev.classList.add('hidden'); camToggle.style.display='none'; });
+
+// 從 Python story_server 接收攝影機畫面串流（port 8770）
+(function() {
+  const streamWs = new WebSocket(`ws://${location.hostname}:8770`);
+  streamWs.onmessage = e => {
+    if (!_camOn) return;
+    const img = new Image();
+    img.onload = () => camCtx.drawImage(img, 0, 0, 320, 180);
+    img.src = e.data;
+  };
+  streamWs.onerror = () => {
+    camPrev.classList.add('hidden');
+    camToggle.style.display = 'none';
+  };
+})();
+
 camToggle.addEventListener('click', e => {
   e.stopPropagation();
   _camOn = !_camOn;

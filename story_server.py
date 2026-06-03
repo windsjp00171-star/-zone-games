@@ -16,7 +16,7 @@ story_server.py — 沉浸式敘事體驗伺服器
   主持人  →  http://localhost:8768/story_host.html
 """
 
-import sys, os, math, time, threading, asyncio, json, urllib.request
+import sys, os, math, time, threading, asyncio, json, urllib.request, base64
 import pathlib, socket, http.server, socketserver
 import cv2
 import mediapipe as mp
@@ -304,6 +304,7 @@ class StoryEngine:
 story    = StoryEngine()
 _clients         = set()
 _cursor_clients  = set()
+_stream_clients  = set()
 _loop            = None
 
 async def broadcast(message: str):
@@ -319,6 +320,13 @@ async def broadcast_cursors(message: str):
         try:    await ws.send(message)
         except: dead.add(ws)
     _cursor_clients.difference_update(dead)
+
+async def broadcast_stream(data: str):
+    dead = set()
+    for ws in list(_stream_clients):
+        try:    await ws.send(data)
+        except: dead.add(ws)
+    _stream_clients.difference_update(dead)
 
 def open_camera():
     _dshow = getattr(cv2, 'CAP_DSHOW', None)
@@ -402,6 +410,7 @@ def detection_thread(demo: bool):
         nonlocal frame_ts, t_demo
         global _last_trigger_t, _last_broadcast_t
         _last_cursor_t = 0.0
+        _last_stream_t = 0.0
         while True:
             counts  = {z: 0 for z in ZONES}
             cursors = []
@@ -473,6 +482,16 @@ def detection_thread(demo: bool):
                 asyncio.run_coroutine_threadsafe(
                     broadcast_cursors(json.dumps({'cursors': cursors})), _loop)
 
+            # 攝影機串流（約 10fps，320×180）
+            if _loop and _stream_clients and not demo and now - _last_stream_t > 0.1:
+                _last_stream_t = now
+                small = cv2.resize(frame, (320, 180))
+                small = cv2.flip(small, 1)
+                _, buf = cv2.imencode('.jpg', small, [cv2.IMWRITE_JPEG_QUALITY, 40])
+                b64 = base64.b64encode(buf).decode()
+                asyncio.run_coroutine_threadsafe(
+                    broadcast_stream('data:image/jpeg;base64,' + b64), _loop)
+
         if cap: cap.release()
 
     with vision.PoseLandmarker.create_from_options(pose_opts) as pd:
@@ -491,6 +510,16 @@ async def cursor_ws_handler(websocket):
         pass
     finally:
         _cursor_clients.discard(websocket)
+
+async def stream_ws_handler(websocket):
+    _stream_clients.add(websocket)
+    try:
+        async for _ in websocket:
+            pass
+    except websockets.exceptions.ConnectionClosed:
+        pass
+    finally:
+        _stream_clients.discard(websocket)
 
 async def ws_handler(websocket):
     _clients.add(websocket)
@@ -527,7 +556,8 @@ async def main_async(demo: bool):
 
     async with ws_serve(ws_handler, "0.0.0.0", 8767, reuse_address=True):
         async with ws_serve(cursor_ws_handler, "0.0.0.0", 8769, reuse_address=True):
-            await asyncio.Future()
+            async with ws_serve(stream_ws_handler, "0.0.0.0", 8770, reuse_address=True):
+                await asyncio.Future()
 
 def _get_arg(flag: str) -> str | None:
     for i, a in enumerate(sys.argv[1:], 1):
