@@ -198,6 +198,7 @@ class StoryEngine:
         self.scene_idx  = 0
         self.counts     = {z: 0 for z in ZONES}
         self.total      = 0
+        self.people_pos = []
         self._auto_task = None
         self._advancing = False
 
@@ -209,6 +210,7 @@ class StoryEngine:
             'all_scenes':   STORY,
             'counts':       self.counts,
             'total':        self.total,
+            'people_pos':   self.people_pos,
         }
 
     def update_counts(self, counts: dict):
@@ -415,6 +417,7 @@ def detection_thread(demo: bool):
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 frame_ts += 33
 
+                people_pos = []
                 pose_result = pose_det.detect_for_video(mp_img, frame_ts)
                 for pose_lms in pose_result.pose_landmarks:
                     lhip = pose_lms[23]; rhip = pose_lms[24]
@@ -422,6 +425,8 @@ def detection_thread(demo: bool):
                     hy   = (lhip.y + rhip.y) / 2
                     z    = get_zone(hx, hy)
                     if z: counts[z] += 1
+                    people_pos.append({'x': round(hx, 3), 'y': round(hy, 3)})
+                story.people_pos = people_pos
 
                 if hand_det:
                     hand_result = hand_det.detect_for_video(mp_img, frame_ts)

@@ -664,10 +664,27 @@ connectCursorWs();
 // ══════════════════════════════════════════════════════════════
 //  動畫主迴圈
 // ══════════════════════════════════════════════════════════════
+function drawPeople(now) {
+  if (!_peoplePos.length) return;
+  const pulse = 0.55 + 0.45 * Math.sin(now * 0.0018);
+  for (const p of _peoplePos) {
+    const px = p.x * CW, py = p.y * CH;
+    cctx.save();
+    cctx.shadowColor = T.accent;
+    cctx.shadowBlur  = 38 * pulse;
+    cctx.fillStyle   = `rgba(${T.rgb},${0.18 * pulse})`;
+    cctx.beginPath(); cctx.arc(px, py, 32, 0, Math.PI * 2); cctx.fill();
+    cctx.fillStyle   = `rgba(${T.rgb},${0.72 * pulse})`;
+    cctx.beginPath(); cctx.arc(px, py, 5,  0, Math.PI * 2); cctx.fill();
+    cctx.restore();
+  }
+}
+
 (function loop() {
   const now = performance.now();
   updateParticles();
   drawParticles();
+  drawPeople(now);
   checkDwellTriggers(now);
   drawCursors(now);
   drawHandHint(now);
@@ -785,11 +802,13 @@ function updatePeople(n) {
   }
 }
 
+let _peoplePos = [];
 ws.onmessage = e => {
   const d = JSON.parse(e.data);
   if (d.scene) applyScene(d.scene);
   updatePeople(d.total || 0);
   numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
+  if (Array.isArray(d.people_pos)) _peoplePos = d.people_pos;
 };
 
 // ══════════════════════════════════════════════════════════════
