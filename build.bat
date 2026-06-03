@@ -6,9 +6,11 @@ echo ================================================
 echo.
 
 echo [0/5] 清除舊版打包檔案...
+taskkill /f /im StoryEngine.exe >nul 2>&1
 if exist build       rmdir /s /q build
 if exist dist        rmdir /s /q dist
 if exist __pycache__ rmdir /s /q __pycache__
+if exist dist ( echo 錯誤：dist\ 刪不掉，請手動關閉 StoryEngine.exe 後重試 & pause & exit /b 1 )
 echo.
 
 echo [1/5] 安裝 Python 依賴...
