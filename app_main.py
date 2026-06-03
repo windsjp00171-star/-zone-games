@@ -18,6 +18,7 @@ os.chdir(BASE_DIR)
 sys.path.insert(0, str(BASE_DIR))
 
 import story_server
+import cursor_server
 
 # ── 工具函式 ────────────────────────────────────────────────────
 def get_local_ip():
@@ -127,14 +128,21 @@ def main():
 
     ip = get_local_ip()
 
-    # 伺服器在背景執行緒跑
-    def run_server():
+    # 兩個伺服器都在背景執行緒跑
+    def run_story():
         try:
             asyncio.run(story_server.main_async(demo))
         except Exception:
             pass
 
-    threading.Thread(target=run_server, daemon=True).start()
+    def run_cursor():
+        try:
+            asyncio.run(cursor_server.main_async(demo))
+        except Exception:
+            pass
+
+    threading.Thread(target=run_story,  daemon=True).start()
+    threading.Thread(target=run_cursor, daemon=True).start()
 
     # 3 秒後開啟瀏覽器
     threading.Thread(

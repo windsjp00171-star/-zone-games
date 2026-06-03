@@ -25,6 +25,7 @@ pyinstaller ^
   --console ^
   --collect-all mediapipe ^
   --hidden-import story_server ^
+  --hidden-import cursor_server ^
   --hidden-import cv2 ^
   --hidden-import websockets ^
   --hidden-import websockets.server ^
@@ -43,6 +44,7 @@ for %%f in (*.html)       do copy /Y "%%f" "dist\StoryEngine\" >nul
 for %%f in (*story*.json) do copy /Y "%%f" "dist\StoryEngine\" >nul
 for %%f in (*.task)       do copy /Y "%%f" "dist\StoryEngine\" >nul 2>&1
 copy /Y story_server.py   "dist\StoryEngine\" >nul
+copy /Y cursor_server.py  "dist\StoryEngine\" >nul
 
 echo.
 echo [5/5] 打包成安裝程式 (Inno Setup)...
