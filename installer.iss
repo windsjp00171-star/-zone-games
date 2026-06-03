@@ -50,7 +50,7 @@ Source: "dist\StoryEngine\*.task"; DestDir: "{app}"; Flags: ignoreversion skipif
 [Icons]
 Name: "{group}\{#AppName}";   Filename: "{app}\{#AppExeName}"
 Name: "{group}\卸除安裝";       Filename: "{uninstallexe}"
-Name: "{commondesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
 ; 安裝完後詢問是否立即執行
