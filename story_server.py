@@ -316,14 +316,20 @@ async def broadcast_cursors(message: str):
     _cursor_clients.difference_update(dead)
 
 def open_camera():
+    _dshow = getattr(cv2, 'CAP_DSHOW', None)
+    apis = [a for a in [_dshow, cv2.CAP_ANY] if a is not None]
     for i in range(4):
-        cap = cv2.VideoCapture(i)
-        if cap.isOpened():
+        for api in apis:
+            cap = cv2.VideoCapture(i, api)
+            if not cap.isOpened():
+                cap.release()
+                continue
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             ret, _ = cap.read()
             if ret:
-                print(f"相機 index={i} 開啟成功")
+                label = 'DSHOW' if api == _dshow else 'default'
+                print(f"相機 index={i} 開啟成功 ({label})")
                 return cap
             cap.release()
     return None
