@@ -28,6 +28,7 @@ echo [3/5] 打包成執行檔 (約 3-8 分鐘)...
 echo.
 
 pyinstaller ^
+  --clean ^
   --onedir ^
   --name StoryEngine ^
   --console ^
