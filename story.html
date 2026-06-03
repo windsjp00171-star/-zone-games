@@ -703,6 +703,7 @@ function _loadScene(scene) {
   }
 
   initEffect(scene.effect || '');
+  document.getElementById('scene-bg').dataset.effect = scene.effect || '';
   Ambient.play(scene.effect || '');
   BGM.play(scene.bgm || '', scene.bgm_vol ?? 0.65);
 
@@ -825,8 +826,12 @@ const _origLoadScene = _loadScene;
 const unlockEl = document.getElementById('audio-unlock');
 document.addEventListener('click', function _unlock() {
   Ambient.init();
+  Ambient.setMute(false);
+  BGM.setMute(false);
+  audioBtn.textContent = '🔊';
   unlockEl.classList.add('gone');
-  document.removeEventListener('click', _unlock);
+  const eff = document.getElementById('scene-bg')?.dataset.effect || '';
+  if (eff) Ambient.play(eff);
 }, { once: true });
 </script>
 <div id="audio-unlock"><span>點擊畫面以開啟音效</span></div>
