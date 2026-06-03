@@ -46,17 +46,26 @@ def _http_server():
     with socketserver.TCPServer(('', 8768), _H) as srv:
         srv.serve_forever()
 
-MODEL_PATH = "pose_landmarker.task"
-MODEL_URL  = (
+MODEL_PATH      = "pose_landmarker.task"
+MODEL_URL       = (
     "https://storage.googleapis.com/mediapipe-models/"
     "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
 )
+HAND_MODEL_PATH = "hand_landmarker.task"
+HAND_MODEL_URL  = (
+    "https://storage.googleapis.com/mediapipe-models/"
+    "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+)
 
 def ensure_model():
-    if os.path.exists(MODEL_PATH): return
-    print("下載 Pose Landmarker 模型（約 5MB）...")
-    urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
-    print("下載完成")
+    for path, url, name in [
+        (MODEL_PATH,      MODEL_URL,      "Pose Landmarker（約 5MB）"),
+        (HAND_MODEL_PATH, HAND_MODEL_URL, "Hand Landmarker（約 9MB）"),
+    ]:
+        if os.path.exists(path): continue
+        print(f"下載 {name}...")
+        urllib.request.urlretrieve(url, path)
+        print("下載完成")
 
 ZONES = {
     'A': (0.0, 0.0, 0.5, 0.5),
@@ -288,8 +297,9 @@ class StoryEngine:
 
 
 story    = StoryEngine()
-_clients = set()
-_loop    = None
+_clients         = set()
+_cursor_clients  = set()
+_loop            = None
 
 async def broadcast(message: str):
     dead = set()
@@ -297,6 +307,13 @@ async def broadcast(message: str):
         try:    await ws.send(message)
         except: dead.add(ws)
     _clients.difference_update(dead)
+
+async def broadcast_cursors(message: str):
+    dead = set()
+    for ws in list(_cursor_clients):
+        try:    await ws.send(message)
+        except: dead.add(ws)
+    _cursor_clients.difference_update(dead)
 
 def open_camera():
     for i in range(4):
@@ -341,8 +358,9 @@ def _demo_people(t: float) -> list[tuple[float,float]]:
 
 def detection_thread(demo: bool):
     global _last_trigger_t, _last_broadcast_t
-    vision  = mp_tasks.vision
-    options = vision.PoseLandmarkerOptions(
+    vision = mp_tasks.vision
+
+    pose_opts = vision.PoseLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=MODEL_PATH),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=10,
@@ -350,6 +368,15 @@ def detection_thread(demo: bool):
         min_pose_presence_confidence=0.45,
         min_tracking_confidence=0.45,
     )
+    hand_opts = vision.HandLandmarkerOptions(
+        base_options=mp_tasks.BaseOptions(model_asset_path=HAND_MODEL_PATH),
+        running_mode=vision.RunningMode.VIDEO,
+        num_hands=4,
+        min_hand_detection_confidence=0.5,
+        min_hand_presence_confidence=0.5,
+        min_tracking_confidence=0.5,
+    ) if os.path.exists(HAND_MODEL_PATH) else None
+
     cap = None
     if not demo:
         cap = open_camera()
@@ -360,9 +387,12 @@ def detection_thread(demo: bool):
     frame_ts = 0
     t_demo   = 0.0
 
-    with vision.PoseLandmarker.create_from_options(options) as detector:
+    def _run(pose_det, hand_det):
+        nonlocal frame_ts, t_demo
+        _last_cursor_t = 0.0
         while True:
-            counts = {z: 0 for z in ZONES}
+            counts  = {z: 0 for z in ZONES}
+            cursors = []
 
             if demo:
                 t_demo += 0.033
@@ -378,13 +408,26 @@ def detection_thread(demo: bool):
                 rgb    = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 frame_ts += 33
-                result = detector.detect_for_video(mp_img, frame_ts)
-                for pose_lms in result.pose_landmarks:
+
+                pose_result = pose_det.detect_for_video(mp_img, frame_ts)
+                for pose_lms in pose_result.pose_landmarks:
                     lhip = pose_lms[23]; rhip = pose_lms[24]
                     hx   = (lhip.x + rhip.x) / 2
                     hy   = (lhip.y + rhip.y) / 2
                     z    = get_zone(hx, hy)
                     if z: counts[z] += 1
+
+                if hand_det:
+                    hand_result = hand_det.detect_for_video(mp_img, frame_ts)
+                    for i, (lms, handedness) in enumerate(
+                            zip(hand_result.hand_landmarks, hand_result.handedness)):
+                        tip = lms[8]
+                        cursors.append({
+                            'id':   i,
+                            'x':    round(tip.x, 4),
+                            'y':    round(tip.y, 4),
+                            'hand': handedness[0].category_name,
+                        })
 
             story.update_counts(counts)
 
@@ -400,7 +443,29 @@ def detection_thread(demo: bool):
                 snap['demo'] = demo
                 asyncio.run_coroutine_threadsafe(broadcast(json.dumps(snap)), _loop)
 
-    if cap: cap.release()
+            if _loop and cursors and now - _last_cursor_t > 0.033:
+                _last_cursor_t = now
+                asyncio.run_coroutine_threadsafe(
+                    broadcast_cursors(json.dumps({'cursors': cursors})), _loop)
+
+        if cap: cap.release()
+
+    with vision.PoseLandmarker.create_from_options(pose_opts) as pd:
+        if hand_opts:
+            with vision.HandLandmarker.create_from_options(hand_opts) as hd:
+                _run(pd, hd)
+        else:
+            _run(pd, None)
+
+async def cursor_ws_handler(websocket):
+    _cursor_clients.add(websocket)
+    try:
+        async for _ in websocket:
+            pass
+    except websockets.exceptions.ConnectionClosed:
+        pass
+    finally:
+        _cursor_clients.discard(websocket)
 
 async def ws_handler(websocket):
     _clients.add(websocket)
@@ -436,7 +501,8 @@ async def main_async(demo: bool):
     print("─" * 60)
 
     async with ws_serve(ws_handler, "0.0.0.0", 8767):
-        await asyncio.Future()
+        async with ws_serve(cursor_ws_handler, "0.0.0.0", 8769):
+            await asyncio.Future()
 
 def _get_arg(flag: str) -> str | None:
     for i, a in enumerate(sys.argv[1:], 1):
