@@ -117,46 +117,52 @@ footer{
 
   <!-- Story presets -->
   <div class="product-section">
-    <div class="product-section-title">內建故事</div>
-    <div class="card-grid">
-      <div class="card">
-        <span class="card-icon">🐟</span>
-        <div class="card-name">五餅二魚</div>
-        <div class="card-desc">教會 · 6 章 · 游標停留觸發</div>
-        <span class="card-tag">預設啟動</span>
-      </div>
-      <div class="card">
-        <span class="card-icon">🔥</span>
-        <div class="card-name">亞伯拉罕獻以撒</div>
-        <div class="card-desc">教會 · 6 章 · 人數觸發</div>
-        <span class="card-tag">--preset abraham</span>
-      </div>
-      <div class="card">
-        <span class="card-icon">🏃</span>
-        <div class="card-name">浪子回頭</div>
-        <div class="card-desc">教會 · 6 章 · 區域分布觸發</div>
-        <span class="card-tag">--preset prodigal</span>
-      </div>
-      <div class="card">
-        <span class="card-icon">⚡</span>
-        <div class="card-name">保羅遇到大光</div>
-        <div class="card-desc">教會 · 6 章 · 自動推進</div>
-        <span class="card-tag">--preset paul</span>
-      </div>
-      <div class="card">
-        <span class="card-icon">🌊</span>
-        <div class="card-name">走在海面上</div>
-        <div class="card-desc">教會 · 6 章 · 四區全員</div>
-        <span class="card-tag">--preset walk</span>
-      </div>
-      <a class="card rose" href="wedding.html" target="_blank">
-        <span class="card-icon">💒</span>
-        <div class="card-name">婚禮儀式</div>
-        <div class="card-desc">婚禮 · 7 章 · 全場參與見證</div>
-        <span class="card-tag">--preset wedding</span>
-      </a>
-    </div>
+    <div class="product-section-title">內建故事　<span style="font-size:11px;color:#445;font-weight:400">點擊即可載入並開啟大螢幕</span></div>
+    <div class="card-grid" id="preset-grid"></div>
   </div>
+
+  <script>
+  const _PRESETS = [
+    { icon:'🐟', name:'五餅二魚',      desc:'教會 · 6 章 · 游標停留觸發', file:'story.json',         theme:'church'  },
+    { icon:'🔥', name:'亞伯拉罕獻以撒', desc:'教會 · 6 章 · 人數觸發',     file:'abraham_story.json', theme:'church'  },
+    { icon:'🏃', name:'浪子回頭',       desc:'教會 · 6 章 · 區域分布觸發', file:'prodigal_story.json',theme:'church'  },
+    { icon:'⚡', name:'保羅遇到大光',   desc:'教會 · 6 章 · 自動推進',     file:'paul_story.json',    theme:'church'  },
+    { icon:'🌊', name:'走在海面上',     desc:'教會 · 6 章 · 四區全員',     file:'walk_story.json',    theme:'church'  },
+    { icon:'💒', name:'婚禮儀式',       desc:'婚禮 · 7 章 · 全場參與見證', file:'wedding_story.json', theme:'wedding', cls:'rose' },
+    { icon:'⛺', name:'青年營隊',       desc:'營隊 · 7 章 · 多關卡互動',   file:'camp_story.json',    theme:'camp',    cls:'teal' },
+  ];
+
+  async function loadPreset(file, theme) {
+    try {
+      const resp = await fetch(file);
+      if (!resp.ok) throw new Error('找不到故事檔案');
+      const scenes = await resp.json();
+      const ws = new WebSocket(`ws://${location.hostname}:8767`);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ cmd: 'set_story', scenes }));
+        setTimeout(() => { ws.close(); }, 600);
+        window.open(`story.html?theme=${theme}`, '_blank');
+      };
+      ws.onerror = () => window.open(`story.html?theme=${theme}`, '_blank');
+    } catch(e) {
+      window.open(`story.html?theme=${theme}`, '_blank');
+    }
+  }
+
+  const grid = document.getElementById('preset-grid');
+  _PRESETS.forEach(p => {
+    const a = document.createElement('a');
+    a.className = 'card' + (p.cls ? ' ' + p.cls : '');
+    a.href = '#';
+    a.onclick = e => { e.preventDefault(); loadPreset(p.file, p.theme); };
+    a.innerHTML = `
+      <span class="card-icon">${p.icon}</span>
+      <div class="card-name">${p.name}</div>
+      <div class="card-desc">${p.desc}</div>
+      <span class="card-tag">${p.theme}</span>`;
+    grid.appendChild(a);
+  });
+  </script>
 
   <div class="divider"></div>
 
