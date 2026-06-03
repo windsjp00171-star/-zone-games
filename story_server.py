@@ -399,6 +399,7 @@ def detection_thread(demo: bool):
 
     def _run(pose_det, hand_det):
         nonlocal frame_ts, t_demo
+        global _last_trigger_t, _last_broadcast_t
         _last_cursor_t = 0.0
         while True:
             counts  = {z: 0 for z in ZONES}
@@ -406,7 +407,12 @@ def detection_thread(demo: bool):
 
             if demo:
                 t_demo += 0.033
-                for fx, fy in _demo_people(t_demo):
+                demo_ppl = _demo_people(t_demo)
+                story.people_pos = [
+                    {'x': round(fx, 3), 'y': round(fy, 3)}
+                    for fx, fy in demo_ppl
+                ]
+                for fx, fy in demo_ppl:
                     z = get_zone(max(0.0, min(0.999, fx)),
                                  max(0.0, min(0.999, fy)))
                     if z: counts[z] += 1
