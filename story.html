@@ -109,6 +109,13 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
   animation:blink 2.5s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
 #audio-unlock.gone{display:none}
+#scene-hint{
+  position:fixed;bottom:7vh;left:50%;transform:translateX(-50%);
+  font-size:clamp(12px,1.4vw,16px);letter-spacing:.22em;
+  color:rgba(255,255,255,.38);font-family:'Noto Serif TC',Georgia,serif;
+  white-space:nowrap;z-index:15;pointer-events:none;
+  transition:opacity .8s ease}
+#scene-hint.gone{opacity:0}
 #trigger-flash{
   position:fixed;inset:0;z-index:190;
   pointer-events:none;opacity:0;
@@ -130,6 +137,7 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
 <div id="trigger-flash"></div>
+<div id="scene-hint"></div>
 <canvas id="cursor-canvas"></canvas>
 
 <div id="ui-bar">
@@ -706,6 +714,12 @@ function _loadScene(scene) {
   document.getElementById('scene-bg').dataset.effect = scene.effect || '';
   Ambient.play(scene.effect || '');
   BGM.play(scene.bgm || '', scene.bgm_vol ?? 0.65);
+
+  // 提示文字
+  const hintEl = document.getElementById('scene-hint');
+  const hintTxt = scene.hint || '';
+  hintEl.textContent = hintTxt;
+  hintEl.classList.toggle('gone', !hintTxt);
 
   // 重置游標停留
   currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
