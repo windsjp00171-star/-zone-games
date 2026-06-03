@@ -429,6 +429,41 @@ def detection_thread(demo: bool):
                             'hand': handedness[0].category_name,
                         })
 
+                # ── 預覽視窗 ──────────────────────────────────────
+                try:
+                    h, w = frame.shape[:2]
+                    prev = frame.copy()
+                    zone_clr = {'A':(50,150,255),'B':(50,255,100),
+                                'C':(255,200,50),'D':(200,50,255)}
+                    for zn, (x1,y1,x2,y2) in ZONES.items():
+                        p1 = (int(x1*w), int(y1*h))
+                        p2 = (int(x2*w), int(y2*h))
+                        cv2.rectangle(prev, p1, p2, zone_clr[zn], 2)
+                        cv2.putText(prev, f'{zn}:{counts[zn]}',
+                                    (p1[0]+8, p1[1]+28),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, zone_clr[zn], 2)
+                    for pose_lms in pose_result.pose_landmarks:
+                        lhip = pose_lms[23]; rhip = pose_lms[24]
+                        hx = (lhip.x + rhip.x) / 2
+                        hy = (lhip.y + rhip.y) / 2
+                        cx, cy = int(hx*w), int(hy*h)
+                        cv2.circle(prev, (cx,cy), 12, (255,255,255), -1)
+                        cv2.circle(prev, (cx,cy),  8, (0,200,255),   -1)
+                    for c in cursors:
+                        px, py = int(c['x']*w), int(c['y']*h)
+                        clr = (100,255,100) if c['hand']=='Right' else (100,100,255)
+                        cv2.circle(prev, (px,py), 14, clr, 3)
+                        cv2.circle(prev, (px,py),  5, clr, -1)
+                    total = sum(counts.values())
+                    cv2.putText(prev, f'People: {total}',
+                                (10, h-14), cv2.FONT_HERSHEY_SIMPLEX,
+                                0.6, (200,200,200), 1)
+                    cv2.imshow('StoryEngine Preview', prev)
+                    if cv2.waitKey(1) & 0xFF == ord('q'):
+                        break
+                except Exception:
+                    pass
+
             story.update_counts(counts)
 
             now = time.time()
@@ -449,6 +484,8 @@ def detection_thread(demo: bool):
                     broadcast_cursors(json.dumps({'cursors': cursors})), _loop)
 
         if cap: cap.release()
+        try: cv2.destroyAllWindows()
+        except Exception: pass
 
     with vision.PoseLandmarker.create_from_options(pose_opts) as pd:
         if hand_opts:
