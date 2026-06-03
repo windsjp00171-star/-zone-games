@@ -8,6 +8,8 @@ app_main.py — 故事引擎整合啟動器（含 Tkinter 控制面板）
 
 import sys, os, pathlib, asyncio, threading, webbrowser, time, socket
 
+print("=== StoryEngine app_main v3 (no cursor_server) ===")
+
 # ── 路徑：PyInstaller 凍結模式 vs 一般執行 ─────────────────────
 if getattr(sys, 'frozen', False):
     BASE_DIR = pathlib.Path(sys.executable).parent
