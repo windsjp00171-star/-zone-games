@@ -374,9 +374,9 @@ def detection_thread(demo: bool):
         base_options=mp_tasks.BaseOptions(model_asset_path=MODEL_PATH),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=10,
-        min_pose_detection_confidence=0.45,
-        min_pose_presence_confidence=0.45,
-        min_tracking_confidence=0.45,
+        min_pose_detection_confidence=0.3,
+        min_pose_presence_confidence=0.3,
+        min_tracking_confidence=0.3,
     )
     hand_opts = vision.HandLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=HAND_MODEL_PATH),
@@ -428,10 +428,15 @@ def detection_thread(demo: bool):
                 people_pos = []
                 pose_result = pose_det.detect_for_video(mp_img, frame_ts)
                 for pose_lms in pose_result.pose_landmarks:
-                    lhip = pose_lms[23]; rhip = pose_lms[24]
-                    hx   = (lhip.x + rhip.x) / 2
-                    hy   = (lhip.y + rhip.y) / 2
-                    z    = get_zone(hx, hy)
+                    # 優先用肩膀中點，看不到肩膀（visibility<0.3）就用鼻子
+                    ls = pose_lms[11]; rs = pose_lms[12]
+                    if ls.visibility > 0.3 and rs.visibility > 0.3:
+                        hx = (ls.x + rs.x) / 2
+                        hy = (ls.y + rs.y) / 2
+                    else:
+                        nose = pose_lms[0]
+                        hx, hy = nose.x, nose.y
+                    z = get_zone(hx, hy)
                     if z: counts[z] += 1
                     people_pos.append({'x': round(hx, 3), 'y': round(hy, 3)})
                 story.people_pos = people_pos
