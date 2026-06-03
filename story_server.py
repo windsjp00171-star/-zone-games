@@ -43,7 +43,9 @@ def _http_server():
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=str(BASE_DIR), **kw)
         def log_message(self, *a): pass
-    with socketserver.TCPServer(('', 8768), _H) as srv:
+    class _ReuseServer(socketserver.TCPServer):
+        allow_reuse_address = True
+    with _ReuseServer(('', 8768), _H) as srv:
         srv.serve_forever()
 
 MODEL_PATH      = "pose_landmarker.task"
@@ -511,8 +513,8 @@ async def main_async(demo: bool):
     print("  Ctrl+C 停止")
     print("─" * 60)
 
-    async with ws_serve(ws_handler, "0.0.0.0", 8767):
-        async with ws_serve(cursor_ws_handler, "0.0.0.0", 8769):
+    async with ws_serve(ws_handler, "0.0.0.0", 8767, reuse_address=True):
+        async with ws_serve(cursor_ws_handler, "0.0.0.0", 8769, reuse_address=True):
             await asyncio.Future()
 
 def _get_arg(flag: str) -> str | None:
