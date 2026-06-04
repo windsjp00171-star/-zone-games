@@ -109,6 +109,29 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
   animation:blink 2.5s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:.2}50%{opacity:.7}}
 #audio-unlock.gone{display:none}
+#scene-hint{
+  position:fixed;bottom:14vh;left:50%;transform:translateX(-50%);
+  font-size:clamp(13px,1.5vw,17px);letter-spacing:.22em;
+  color:rgba(255,255,255,.65);font-family:'Noto Serif TC',Georgia,serif;
+  white-space:nowrap;z-index:210;pointer-events:none;
+  text-shadow:0 0 20px rgba(255,220,150,.4);
+  transition:opacity .8s ease}
+#scene-hint.gone{opacity:0}
+/* 攝影機預覽 */
+#cam-preview{
+  position:fixed;bottom:20px;right:20px;
+  width:160px;height:90px;
+  border-radius:8px;
+  opacity:0.72;z-index:35;
+  border:1px solid rgba(255,255,255,.18);
+  background:#111;display:block}
+#cam-preview.hidden{display:none}
+#cam-toggle{position:fixed;bottom:24px;right:188px;z-index:36;
+  font-size:11px;color:rgba(255,255,255,.35);cursor:pointer;
+  letter-spacing:.1em;padding:4px 8px;
+  background:rgba(0,0,0,.3);border-radius:4px;
+  border:1px solid rgba(255,255,255,.12);}
+#cam-toggle:hover{color:rgba(255,255,255,.7)}
 #trigger-flash{
   position:fixed;inset:0;z-index:190;
   pointer-events:none;opacity:0;
@@ -130,6 +153,7 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 <canvas id="fx"></canvas>
 <div id="overlay"></div>
 <div id="trigger-flash"></div>
+<div id="scene-hint"></div>
 <canvas id="cursor-canvas"></canvas>
 
 <div id="ui-bar">
@@ -139,6 +163,8 @@ canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:30}
 
 <div id="chapter-title"></div>
 <div id="narration-wrap"><div id="narration-line"></div></div>
+<canvas id="cam-preview" width="320" height="180"></canvas>
+<div id="cam-toggle" title="顯示/隱藏攝影機預覽">📷</div>
 <div id="people-row"></div>
 <div id="scene-num"></div>
 
@@ -180,9 +206,9 @@ const T = _THEMES[THEME_KEY] || _THEMES.church;
 document.body.style.fontFamily = T.font;
 
 // ══════════════════════════════════════════════════════════════
-//  Story WebSocket
+//  Story WebSocket（宣告佔位；函式定義在 onmessage 之後）
 // ══════════════════════════════════════════════════════════════
-const ws = new WebSocket(`ws://${location.hostname}:8767`);
+let ws;
 
 // ══════════════════════════════════════════════════════════════
 //  Ambient Audio（Web Audio API 合成，不需音訊檔案）
@@ -201,7 +227,7 @@ const Ambient = (() => {
   };
 
   function _init() {
-    if (_ctx) return;
+    if (_ctx) { _ctx.resume(); return; }
     _ctx = new (window.AudioContext || window.webkitAudioContext)();
   }
 
@@ -656,10 +682,27 @@ connectCursorWs();
 // ══════════════════════════════════════════════════════════════
 //  動畫主迴圈
 // ══════════════════════════════════════════════════════════════
+function drawPeople(now) {
+  if (!_peoplePos.length) return;
+  const pulse = 0.55 + 0.45 * Math.sin(now * 0.0018);
+  for (const p of _peoplePos) {
+    const px = p.x * CW, py = p.y * CH;
+    cctx.save();
+    cctx.shadowColor = T.accent;
+    cctx.shadowBlur  = 38 * pulse;
+    cctx.fillStyle   = `rgba(${T.rgb},${0.18 * pulse})`;
+    cctx.beginPath(); cctx.arc(px, py, 32, 0, Math.PI * 2); cctx.fill();
+    cctx.fillStyle   = `rgba(${T.rgb},${0.72 * pulse})`;
+    cctx.beginPath(); cctx.arc(px, py, 5,  0, Math.PI * 2); cctx.fill();
+    cctx.restore();
+  }
+}
+
 (function loop() {
   const now = performance.now();
   updateParticles();
   drawParticles();
+  drawPeople(now);
   checkDwellTriggers(now);
   drawCursors(now);
   drawHandHint(now);
@@ -703,8 +746,15 @@ function _loadScene(scene) {
   }
 
   initEffect(scene.effect || '');
+  document.getElementById('scene-bg').dataset.effect = scene.effect || '';
   Ambient.play(scene.effect || '');
   BGM.play(scene.bgm || '', scene.bgm_vol ?? 0.65);
+
+  // 提示文字
+  const hintEl = document.getElementById('scene-hint');
+  const hintTxt = scene.hint || '';
+  hintEl.textContent = hintTxt;
+  hintEl.classList.toggle('gone', !hintTxt);
 
   // 重置游標停留
   currentTargets = Array.isArray(scene.targets) ? scene.targets : [];
@@ -770,12 +820,20 @@ function updatePeople(n) {
   }
 }
 
-ws.onmessage = e => {
-  const d = JSON.parse(e.data);
-  if (d.scene) applyScene(d.scene);
-  updatePeople(d.total || 0);
-  numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
-};
+let _peoplePos = [];
+function connectStoryWs() {
+  ws = new WebSocket(`ws://${location.hostname}:8767`);
+  ws.onclose = () => setTimeout(connectStoryWs, 2500);
+  ws.onerror = () => ws.close();
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.scene) applyScene(d.scene);
+    updatePeople(d.total || 0);
+    numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
+    if (Array.isArray(d.people_pos)) _peoplePos = d.people_pos;
+  };
+}
+connectStoryWs();
 
 // ══════════════════════════════════════════════════════════════
 //  工具列（音效、全螢幕）
@@ -793,16 +851,19 @@ function showBar() {
 window.addEventListener('mousemove', showBar);
 showBar();
 
-audioBtn.onclick = () => {
-  Ambient.init();
-  const muted = !Ambient.muted;
-  Ambient.setMute(muted);
-  BGM.setMute(muted);
-  audioBtn.textContent = muted ? '🔇' : '🔊';
-  if (!muted && currentSceneId) {
-    // 重播當前場景音效
-    const eff = document.getElementById('scene-bg').dataset.effect || '';
-    Ambient.play(eff);
+audioBtn.onclick = e => {
+  e.stopPropagation();          // 不讓 document click 同時跑
+  if (!_audioUnlocked) {
+    _doUnlockAudio();           // 第一次：解鎖並播放
+  } else {
+    const muted = !Ambient.muted;
+    Ambient.setMute(muted);
+    BGM.setMute(muted);
+    audioBtn.textContent = muted ? '🔇' : '🔊';
+    if (!muted) {
+      const eff = document.getElementById('scene-bg')?.dataset.effect || '';
+      if (eff) Ambient.play(eff);
+    }
   }
 };
 
@@ -819,15 +880,47 @@ document.addEventListener('fullscreenchange', () => {
   fsBtn.textContent = document.fullscreenElement ? '⊠' : '⛶';
 });
 
-// 在 _loadScene 時記錄當前 effect 供音效恢復使用
-const _origLoadScene = _loadScene;
-
 const unlockEl = document.getElementById('audio-unlock');
-document.addEventListener('click', function _unlock() {
+let _audioUnlocked = false;
+function _doUnlockAudio() {
+  if (_audioUnlocked) return;
+  _audioUnlocked = true;
   Ambient.init();
+  Ambient.setMute(false);
+  BGM.setMute(false);
+  audioBtn.textContent = '🔊';
   unlockEl.classList.add('gone');
-  document.removeEventListener('click', _unlock);
-}, { once: true });
+  const eff = document.getElementById('scene-bg')?.dataset.effect || '';
+  if (eff) Ambient.play(eff);
+}
+document.addEventListener('click', _doUnlockAudio);
+
+// 攝影機預覽
+const camPrev   = document.getElementById('cam-preview');
+const camCtx    = camPrev.getContext('2d');
+const camToggle = document.getElementById('cam-toggle');
+let _camOn = true;
+
+// 從 Python story_server 接收攝影機畫面串流（port 8770）
+function connectStreamWs() {
+  const sw = new WebSocket(`ws://${location.hostname}:8770`);
+  sw.onmessage = e => {
+    if (!_camOn) return;
+    const img = new Image();
+    img.onload = () => camCtx.drawImage(img, 0, 0, 320, 180);
+    img.src = e.data;
+  };
+  sw.onclose = () => setTimeout(connectStreamWs, 3000);
+  sw.onerror = () => sw.close();
+}
+connectStreamWs();
+
+camToggle.addEventListener('click', e => {
+  e.stopPropagation();
+  _camOn = !_camOn;
+  camPrev.classList.toggle('hidden', !_camOn);
+  camToggle.textContent = _camOn ? '📷' : '🚫';
+});
 </script>
 <div id="audio-unlock"><span>點擊畫面以開啟音效</span></div>
 </body>

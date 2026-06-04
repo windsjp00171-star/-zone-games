@@ -16,7 +16,7 @@ story_server.py — 沉浸式敘事體驗伺服器
   主持人  →  http://localhost:8768/story_host.html
 """
 
-import sys, os, math, time, threading, asyncio, json, urllib.request
+import sys, os, math, time, threading, asyncio, json, urllib.request, base64
 import pathlib, socket, http.server, socketserver
 import cv2
 import mediapipe as mp
@@ -43,20 +43,31 @@ def _http_server():
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=str(BASE_DIR), **kw)
         def log_message(self, *a): pass
-    with socketserver.TCPServer(('', 8768), _H) as srv:
+    class _ReuseServer(socketserver.TCPServer):
+        allow_reuse_address = True
+    with _ReuseServer(('', 8768), _H) as srv:
         srv.serve_forever()
 
-MODEL_PATH = "pose_landmarker.task"
-MODEL_URL  = (
+MODEL_PATH      = "pose_landmarker.task"
+MODEL_URL       = (
     "https://storage.googleapis.com/mediapipe-models/"
     "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
 )
+HAND_MODEL_PATH = "hand_landmarker.task"
+HAND_MODEL_URL  = (
+    "https://storage.googleapis.com/mediapipe-models/"
+    "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+)
 
 def ensure_model():
-    if os.path.exists(MODEL_PATH): return
-    print("下載 Pose Landmarker 模型（約 5MB）...")
-    urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
-    print("下載完成")
+    for path, url, name in [
+        (MODEL_PATH,      MODEL_URL,      "Pose Landmarker（約 5MB）"),
+        (HAND_MODEL_PATH, HAND_MODEL_URL, "Hand Landmarker（約 9MB）"),
+    ]:
+        if os.path.exists(path): continue
+        print(f"下載 {name}...")
+        urllib.request.urlretrieve(url, path)
+        print("下載完成")
 
 ZONES = {
     'A': (0.0, 0.0, 0.5, 0.5),
@@ -189,6 +200,7 @@ class StoryEngine:
         self.scene_idx  = 0
         self.counts     = {z: 0 for z in ZONES}
         self.total      = 0
+        self.people_pos = []
         self._auto_task = None
         self._advancing = False
 
@@ -200,6 +212,7 @@ class StoryEngine:
             'all_scenes':   STORY,
             'counts':       self.counts,
             'total':        self.total,
+            'people_pos':   self.people_pos,
         }
 
     def update_counts(self, counts: dict):
@@ -226,13 +239,14 @@ class StoryEngine:
         if self._auto_task:
             self._auto_task.cancel()
             self._auto_task = None
-        if self.scene_idx < len(STORY) - 1:
-            self.scene_idx += 1
-            await broadcast(json.dumps(self.snapshot()))
-            t = STORY[self.scene_idx].get('trigger', {})
-            if t.get('kind') == 'auto':
-                self._auto_task = asyncio.get_event_loop().create_task(
-                    self._auto_advance(t['seconds'], broadcast))
+        # 最後一幕結束 → 循環回第一幕
+        self.scene_idx = (self.scene_idx + 1) % len(STORY)
+        self.people_pos = []
+        await broadcast(json.dumps(self.snapshot()))
+        t = STORY[self.scene_idx].get('trigger', {})
+        if t.get('kind') == 'auto':
+            self._auto_task = asyncio.get_event_loop().create_task(
+                self._auto_advance(t['seconds'], broadcast))
         self._advancing = False
 
     async def _auto_advance(self, seconds: float, broadcast):
@@ -288,8 +302,10 @@ class StoryEngine:
 
 
 story    = StoryEngine()
-_clients = set()
-_loop    = None
+_clients         = set()
+_cursor_clients  = set()
+_stream_clients  = set()
+_loop            = None
 
 async def broadcast(message: str):
     dead = set()
@@ -298,15 +314,35 @@ async def broadcast(message: str):
         except: dead.add(ws)
     _clients.difference_update(dead)
 
+async def broadcast_cursors(message: str):
+    dead = set()
+    for ws in list(_cursor_clients):
+        try:    await ws.send(message)
+        except: dead.add(ws)
+    _cursor_clients.difference_update(dead)
+
+async def broadcast_stream(data: str):
+    dead = set()
+    for ws in list(_stream_clients):
+        try:    await ws.send(data)
+        except: dead.add(ws)
+    _stream_clients.difference_update(dead)
+
 def open_camera():
+    _dshow = getattr(cv2, 'CAP_DSHOW', None)
+    apis = [a for a in [_dshow, cv2.CAP_ANY] if a is not None]
     for i in range(4):
-        cap = cv2.VideoCapture(i)
-        if cap.isOpened():
+        for api in apis:
+            cap = cv2.VideoCapture(i, api)
+            if not cap.isOpened():
+                cap.release()
+                continue
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             ret, _ = cap.read()
             if ret:
-                print(f"相機 index={i} 開啟成功")
+                label = 'DSHOW' if api == _dshow else 'default'
+                print(f"相機 index={i} 開啟成功 ({label})")
                 return cap
             cap.release()
     return None
@@ -341,15 +377,25 @@ def _demo_people(t: float) -> list[tuple[float,float]]:
 
 def detection_thread(demo: bool):
     global _last_trigger_t, _last_broadcast_t
-    vision  = mp_tasks.vision
-    options = vision.PoseLandmarkerOptions(
+    vision = mp_tasks.vision
+
+    pose_opts = vision.PoseLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=MODEL_PATH),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=10,
-        min_pose_detection_confidence=0.45,
-        min_pose_presence_confidence=0.45,
-        min_tracking_confidence=0.45,
+        min_pose_detection_confidence=0.3,
+        min_pose_presence_confidence=0.3,
+        min_tracking_confidence=0.3,
     )
+    hand_opts = vision.HandLandmarkerOptions(
+        base_options=mp_tasks.BaseOptions(model_asset_path=HAND_MODEL_PATH),
+        running_mode=vision.RunningMode.VIDEO,
+        num_hands=4,
+        min_hand_detection_confidence=0.5,
+        min_hand_presence_confidence=0.5,
+        min_tracking_confidence=0.5,
+    ) if os.path.exists(HAND_MODEL_PATH) else None
+
     cap = None
     if not demo:
         cap = open_camera()
@@ -360,31 +406,69 @@ def detection_thread(demo: bool):
     frame_ts = 0
     t_demo   = 0.0
 
-    with vision.PoseLandmarker.create_from_options(options) as detector:
+    def _run(pose_det, hand_det):
+        nonlocal frame_ts, t_demo
+        global _last_trigger_t, _last_broadcast_t
+        _last_cursor_t = 0.0
+        _last_stream_t = 0.0
+        _cam_fails     = 0
         while True:
-            counts = {z: 0 for z in ZONES}
+            counts  = {z: 0 for z in ZONES}
+            cursors = []
 
             if demo:
                 t_demo += 0.033
-                for fx, fy in _demo_people(t_demo):
+                demo_ppl = _demo_people(t_demo)
+                story.people_pos = [
+                    {'x': round(fx, 3), 'y': round(fy, 3)}
+                    for fx, fy in demo_ppl
+                ]
+                for fx, fy in demo_ppl:
                     z = get_zone(max(0.0, min(0.999, fx)),
                                  max(0.0, min(0.999, fy)))
                     if z: counts[z] += 1
                 time.sleep(0.033)
             else:
                 ret, frame = cap.read()
-                if not ret: break
+                if not ret:
+                    _cam_fails += 1
+                    if _cam_fails > 30:   # ~1 秒連續失敗才真正中止
+                        break
+                    time.sleep(0.033)
+                    continue
+                _cam_fails = 0
                 frame  = cv2.flip(frame, 1)
                 rgb    = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 frame_ts += 33
-                result = detector.detect_for_video(mp_img, frame_ts)
-                for pose_lms in result.pose_landmarks:
-                    lhip = pose_lms[23]; rhip = pose_lms[24]
-                    hx   = (lhip.x + rhip.x) / 2
-                    hy   = (lhip.y + rhip.y) / 2
-                    z    = get_zone(hx, hy)
+
+                people_pos = []
+                pose_result = pose_det.detect_for_video(mp_img, frame_ts)
+                for pose_lms in pose_result.pose_landmarks:
+                    # 優先用肩膀中點，看不到肩膀（visibility<0.3）就用鼻子
+                    ls = pose_lms[11]; rs = pose_lms[12]
+                    if ls.visibility > 0.3 and rs.visibility > 0.3:
+                        hx = (ls.x + rs.x) / 2
+                        hy = (ls.y + rs.y) / 2
+                    else:
+                        nose = pose_lms[0]
+                        hx, hy = nose.x, nose.y
+                    z = get_zone(hx, hy)
                     if z: counts[z] += 1
+                    people_pos.append({'x': round(hx, 3), 'y': round(hy, 3)})
+                story.people_pos = people_pos
+
+                if hand_det:
+                    hand_result = hand_det.detect_for_video(mp_img, frame_ts)
+                    for i, (lms, handedness) in enumerate(
+                            zip(hand_result.hand_landmarks, hand_result.handedness)):
+                        tip = lms[8]
+                        cursors.append({
+                            'id':   i,
+                            'x':    round(tip.x, 4),
+                            'y':    round(tip.y, 4),
+                            'hand': handedness[0].category_name,
+                        })
 
             story.update_counts(counts)
 
@@ -400,7 +484,48 @@ def detection_thread(demo: bool):
                 snap['demo'] = demo
                 asyncio.run_coroutine_threadsafe(broadcast(json.dumps(snap)), _loop)
 
-    if cap: cap.release()
+            if _loop and cursors and now - _last_cursor_t > 0.033:
+                _last_cursor_t = now
+                asyncio.run_coroutine_threadsafe(
+                    broadcast_cursors(json.dumps({'cursors': cursors})), _loop)
+
+            # 攝影機串流（約 10fps，320×180）
+            if _loop and _stream_clients and not demo and now - _last_stream_t > 0.1:
+                _last_stream_t = now
+                small = cv2.resize(frame, (320, 180))
+                _, buf = cv2.imencode('.jpg', small, [cv2.IMWRITE_JPEG_QUALITY, 40])
+                b64 = base64.b64encode(buf).decode()
+                asyncio.run_coroutine_threadsafe(
+                    broadcast_stream('data:image/jpeg;base64,' + b64), _loop)
+
+        if cap: cap.release()
+
+    with vision.PoseLandmarker.create_from_options(pose_opts) as pd:
+        if hand_opts:
+            with vision.HandLandmarker.create_from_options(hand_opts) as hd:
+                _run(pd, hd)
+        else:
+            _run(pd, None)
+
+async def cursor_ws_handler(websocket):
+    _cursor_clients.add(websocket)
+    try:
+        async for _ in websocket:
+            pass
+    except websockets.exceptions.ConnectionClosed:
+        pass
+    finally:
+        _cursor_clients.discard(websocket)
+
+async def stream_ws_handler(websocket):
+    _stream_clients.add(websocket)
+    try:
+        async for _ in websocket:
+            pass
+    except websockets.exceptions.ConnectionClosed:
+        pass
+    finally:
+        _stream_clients.discard(websocket)
 
 async def ws_handler(websocket):
     _clients.add(websocket)
@@ -435,12 +560,14 @@ async def main_async(demo: bool):
     print("  Ctrl+C 停止")
     print("─" * 60)
 
-    async with ws_serve(ws_handler, "0.0.0.0", 8767):
-        await asyncio.Future()
+    async with ws_serve(ws_handler, "0.0.0.0", 8767, reuse_address=True):
+        async with ws_serve(cursor_ws_handler, "0.0.0.0", 8769, reuse_address=True):
+            async with ws_serve(stream_ws_handler, "0.0.0.0", 8770, reuse_address=True):
+                await asyncio.Future()
 
 def _get_arg(flag: str) -> str | None:
     for i, a in enumerate(sys.argv[1:], 1):
-        if a == flag and i < len(sys.argv):
+        if a == flag and i + 1 < len(sys.argv):
             return sys.argv[i + 1]
         if a.startswith(flag + '='):
             return a.split('=', 1)[1]

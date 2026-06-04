@@ -8,6 +8,8 @@ app_main.py — 故事引擎整合啟動器（含 Tkinter 控制面板）
 
 import sys, os, pathlib, asyncio, threading, webbrowser, time, socket
 
+print("=== StoryEngine app_main v3 (no cursor_server) ===")
+
 # ── 路徑：PyInstaller 凍結模式 vs 一般執行 ─────────────────────
 if getattr(sys, 'frozen', False):
     BASE_DIR = pathlib.Path(sys.executable).parent
@@ -18,7 +20,6 @@ os.chdir(BASE_DIR)
 sys.path.insert(0, str(BASE_DIR))
 
 import story_server
-import cursor_server
 
 # ── 工具函式 ────────────────────────────────────────────────────
 def get_local_ip():
@@ -128,21 +129,13 @@ def main():
 
     ip = get_local_ip()
 
-    # 兩個伺服器都在背景執行緒跑
     def run_story():
         try:
             asyncio.run(story_server.main_async(demo))
         except Exception:
             pass
 
-    def run_cursor():
-        try:
-            asyncio.run(cursor_server.main_async(demo))
-        except Exception:
-            pass
-
-    threading.Thread(target=run_story,  daemon=True).start()
-    threading.Thread(target=run_cursor, daemon=True).start()
+    threading.Thread(target=run_story, daemon=True).start()
 
     # 3 秒後開啟瀏覽器
     threading.Thread(

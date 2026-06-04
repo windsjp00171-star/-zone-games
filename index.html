@@ -61,6 +61,14 @@ canvas#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
   box-shadow:0 8px 28px rgba(52,211,153,.12)}
 .card.teal .card-tag{color:#34d399;border-color:rgba(52,211,153,.3)}
 
+/* 手游標 */
+canvas#cursor-canvas{position:fixed;inset:0;pointer-events:none;z-index:100}
+.card.hand-hover{
+  transform:translateY(-3px) scale(1.02);
+  border-color:#f0c060 !important;
+  box-shadow:0 10px 36px rgba(240,192,96,.22) !important;
+  transition:.12s}
+
 .divider{
   height:1px;background:#1a1a22;margin:10px 0 30px}
 
@@ -71,6 +79,7 @@ footer{
 </head>
 <body>
 <canvas id="bg"></canvas>
+<canvas id="cursor-canvas"></canvas>
 
 <div class="wrap">
   <div class="logo">
@@ -206,6 +215,116 @@ footer{
 </div>
 
 <footer>story_server.py · http://localhost:8768</footer>
+
+<script>
+// ── 手游標導航 ──────────────────────────────────────────────
+(function(){
+  const cc  = document.getElementById('cursor-canvas');
+  const ctx = cc.getContext('2d');
+  const DWELL = 2000;
+
+  function resize(){ cc.width = innerWidth; cc.height = innerHeight; }
+  resize(); addEventListener('resize', resize);
+
+  let _cursors = {};
+  let _hoveredEl = null;
+
+  function cardAt(px, py) {
+    for (const el of document.querySelectorAll('.card:not(.muted)')) {
+      const r = el.getBoundingClientRect();
+      if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) return el;
+    }
+    return null;
+  }
+
+  function update(arr) {
+    const now = performance.now(), seen = new Set();
+    for (const c of arr) {
+      seen.add(c.id);
+      const px = c.x * innerWidth, py = c.y * innerHeight;
+      if (!_cursors[c.id]) {
+        _cursors[c.id] = {px, py, ox: px, oy: py, since: now, fired: false};
+      } else {
+        const s = _cursors[c.id];
+        if (Math.hypot(px - s.ox, py - s.oy) > 18) {
+          s.ox = px; s.oy = py; s.since = now; s.fired = false;
+        }
+        s.px = px; s.py = py;
+      }
+    }
+    for (const k of Object.keys(_cursors)) if (!seen.has(+k)) delete _cursors[k];
+  }
+
+  function draw(now) {
+    const W = cc.width, H = cc.height;
+    ctx.clearRect(0, 0, W, H);
+
+    let newHover = null;
+    for (const s of Object.values(_cursors)) {
+      const { px, py } = s;
+      const el = cardAt(px, py);
+      if (el) newHover = el;
+
+      const progress = el ? Math.min(1, (now - s.since) / DWELL) : 0;
+
+      // 停留圓弧
+      if (el && progress > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, 26, -Math.PI/2, -Math.PI/2 + progress * Math.PI * 2);
+        ctx.strokeStyle = '#f0c060';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#f0c060';
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 游標點
+      ctx.save();
+      ctx.shadowColor = el ? '#f0c060' : '#88aaff';
+      ctx.shadowBlur = el ? 22 : 12;
+      ctx.beginPath();
+      ctx.arc(px, py, el ? 7 : 5, 0, Math.PI*2);
+      ctx.fillStyle = el ? '#f0c060' : 'rgba(255,255,255,.75)';
+      ctx.fill();
+      ctx.restore();
+
+      // 觸發點擊
+      if (el && !s.fired && progress >= 1) {
+        s.fired = true;
+        el.click();
+      }
+    }
+
+    // 更新卡片 hover 樣式
+    if (newHover !== _hoveredEl) {
+      if (_hoveredEl) _hoveredEl.classList.remove('hand-hover');
+      if (newHover)   newHover.classList.add('hand-hover');
+      _hoveredEl = newHover;
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  // 連接游標 WebSocket
+  function connectCursorWs() {
+    const ws = new WebSocket(`ws://${location.hostname}:8769`);
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (Array.isArray(d.cursors)) update(d.cursors);
+    };
+    ws.onclose = () => {
+      _cursors = {};   // 清除殘影，避免鬼游標觸發點擊
+      setTimeout(connectCursorWs, 2500);
+    };
+    ws.onerror = () => ws.close();
+  }
+  connectCursorWs();
+
+  requestAnimationFrame(draw);
+})();
+</script>
 
 <script>
 (()=>{
