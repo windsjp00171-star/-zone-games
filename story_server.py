@@ -411,6 +411,7 @@ def detection_thread(demo: bool):
         global _last_trigger_t, _last_broadcast_t
         _last_cursor_t = 0.0
         _last_stream_t = 0.0
+        _cam_fails     = 0
         while True:
             counts  = {z: 0 for z in ZONES}
             cursors = []
@@ -429,7 +430,13 @@ def detection_thread(demo: bool):
                 time.sleep(0.033)
             else:
                 ret, frame = cap.read()
-                if not ret: break
+                if not ret:
+                    _cam_fails += 1
+                    if _cam_fails > 30:   # ~1 秒連續失敗才真正中止
+                        break
+                    time.sleep(0.033)
+                    continue
+                _cam_fails = 0
                 frame  = cv2.flip(frame, 1)
                 rgb    = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -486,7 +493,6 @@ def detection_thread(demo: bool):
             if _loop and _stream_clients and not demo and now - _last_stream_t > 0.1:
                 _last_stream_t = now
                 small = cv2.resize(frame, (320, 180))
-                small = cv2.flip(small, 1)
                 _, buf = cv2.imencode('.jpg', small, [cv2.IMWRITE_JPEG_QUALITY, 40])
                 b64 = base64.b64encode(buf).decode()
                 asyncio.run_coroutine_threadsafe(
@@ -561,7 +567,7 @@ async def main_async(demo: bool):
 
 def _get_arg(flag: str) -> str | None:
     for i, a in enumerate(sys.argv[1:], 1):
-        if a == flag and i < len(sys.argv):
+        if a == flag and i + 1 < len(sys.argv):
             return sys.argv[i + 1]
         if a.startswith(flag + '='):
             return a.split('=', 1)[1]

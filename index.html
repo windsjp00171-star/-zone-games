@@ -308,11 +308,19 @@ footer{
   }
 
   // 連接游標 WebSocket
-  const ws = new WebSocket(`ws://${location.hostname}:8769`);
-  ws.onmessage = e => {
-    const d = JSON.parse(e.data);
-    if (Array.isArray(d.cursors)) update(d.cursors);
-  };
+  function connectCursorWs() {
+    const ws = new WebSocket(`ws://${location.hostname}:8769`);
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (Array.isArray(d.cursors)) update(d.cursors);
+    };
+    ws.onclose = () => {
+      _cursors = {};   // 清除殘影，避免鬼游標觸發點擊
+      setTimeout(connectCursorWs, 2500);
+    };
+    ws.onerror = () => ws.close();
+  }
+  connectCursorWs();
 
   requestAnimationFrame(draw);
 })();

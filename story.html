@@ -206,9 +206,9 @@ const T = _THEMES[THEME_KEY] || _THEMES.church;
 document.body.style.fontFamily = T.font;
 
 // ══════════════════════════════════════════════════════════════
-//  Story WebSocket
+//  Story WebSocket（宣告佔位；函式定義在 onmessage 之後）
 // ══════════════════════════════════════════════════════════════
-const ws = new WebSocket(`ws://${location.hostname}:8767`);
+let ws;
 
 // ══════════════════════════════════════════════════════════════
 //  Ambient Audio（Web Audio API 合成，不需音訊檔案）
@@ -821,13 +821,19 @@ function updatePeople(n) {
 }
 
 let _peoplePos = [];
-ws.onmessage = e => {
-  const d = JSON.parse(e.data);
-  if (d.scene) applyScene(d.scene);
-  updatePeople(d.total || 0);
-  numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
-  if (Array.isArray(d.people_pos)) _peoplePos = d.people_pos;
-};
+function connectStoryWs() {
+  ws = new WebSocket(`ws://${location.hostname}:8767`);
+  ws.onclose = () => setTimeout(connectStoryWs, 2500);
+  ws.onerror = () => ws.close();
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.scene) applyScene(d.scene);
+    updatePeople(d.total || 0);
+    numEl.textContent = `${(d.scene_idx??0)+1} / ${d.total_scenes??1}`;
+    if (Array.isArray(d.people_pos)) _peoplePos = d.people_pos;
+  };
+}
+connectStoryWs();
 
 // ══════════════════════════════════════════════════════════════
 //  工具列（音效、全螢幕）
@@ -896,19 +902,18 @@ const camToggle = document.getElementById('cam-toggle');
 let _camOn = true;
 
 // 從 Python story_server 接收攝影機畫面串流（port 8770）
-(function() {
-  const streamWs = new WebSocket(`ws://${location.hostname}:8770`);
-  streamWs.onmessage = e => {
+function connectStreamWs() {
+  const sw = new WebSocket(`ws://${location.hostname}:8770`);
+  sw.onmessage = e => {
     if (!_camOn) return;
     const img = new Image();
     img.onload = () => camCtx.drawImage(img, 0, 0, 320, 180);
     img.src = e.data;
   };
-  streamWs.onerror = () => {
-    camPrev.classList.add('hidden');
-    camToggle.style.display = 'none';
-  };
-})();
+  sw.onclose = () => setTimeout(connectStreamWs, 3000);
+  sw.onerror = () => sw.close();
+}
+connectStreamWs();
 
 camToggle.addEventListener('click', e => {
   e.stopPropagation();
